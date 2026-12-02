@@ -676,3 +676,13 @@ Same results: the reads are the same calls with the same inputs, only started so
   recognised, connector ends sure or not); recompressed at full size: 15/16 the same for only 16% smaller. Kept as they are.
 - the resistor close-up read on its own, without the first check's question: unsure (read 220 as 720), so read again:
   slower. It is sent with the first check's question instead, as soon as that check is back.
+
+### 20.1 Several learners at once
+
+The server answers each request on its own thread, and most of a check is waiting for the model, which takes many
+calls at a time. Measured on the Mac (4 Arduino step checks sent at the same moment, the learner's photos): one on its
+own 10.7 s; four at once 13.7-17.9 s each (all done in 17.9 s), so about 1.5 times slower, not 4 times. What they share
+is the computer's processor for code's part (straightening the board, the Arduino overlay: a few seconds of image
+work each), and Python runs much of that one thread at a time. For more learners: run the server on a machine with
+more cores (the Hetzner server), the image work in separate processes, and keep an eye on the model provider's
+per-minute limits (each check is one or two Opus calls with several images).
