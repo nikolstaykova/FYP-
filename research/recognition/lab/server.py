@@ -89,6 +89,7 @@ def lessons():
     return sorted(out, key=lambda x: x["name"].lower())
 
 
+JOBS, JOBS_LOCK = {}, threading.Lock()  # step checks started with the photo from above, waiting for the side one
 SHOWN = HERE / 'shown_lessons.json'  # {"lessons": [ids]}: only these Arduino lessons are listed in the app; no file: all
 
 
@@ -476,6 +477,48 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, h)
                 finally:
                     f.unlink(missing_ok=True)
+            if u.path == '/api/validate/step/start':  # an LED step: the photo from above, checked at once while the
+                # learner takes the one from the side; the side photo joins it (/api/validate/step with "job")
+                from validator import arduino as step_check
+                d = RUNS / ('step-' + time.strftime('%Y%m%d-%H%M%S') + '-' + secrets.token_hex(2))
+                d.mkdir(parents=True, exist_ok=True)
+                photos = []
+                for i, ph in enumerate(body.get('photos') or [], 1):
+                    save_photo(ph['data'], d / f'photo_{i}.jpg', ph.get('crop'))
+                    photos.append(str(d / f'photo_{i}.jpg'))
+                if not photos:
+                    return self.send(400, {'error': 'no photo'})
+                job = {'dir': d, 'event': threading.Event(), 'side': [], 'result': None}
+
+                def wait_side():
+                    job['event'].wait(timeout=240)  # no side photo in 4 minutes: checked without it
+                    return job['side']
+
+                def run():
+                    try:
+                        job['result'] = step_check.check(body['lesson'], body['step'], photos, body.get('state') or {},
+                                                         keep=d, side=wait_side)
+                    except Exception as e:
+                        job['result'] = {'verdict': 'error', 'say': f'{e}'}
+                    (d / 'result.json').write_text(json.dumps({'lesson': body['lesson'], 'step': body['step'],
+                                                               **job['result']}, indent=1))
+                job['thread'] = threading.Thread(target=run, daemon=True)
+                jid = secrets.token_hex(6)
+                with JOBS_LOCK:
+                    JOBS[jid] = job
+                job['thread'].start()
+                return self.send(200, {'job': jid})
+            if u.path == '/api/validate/step' and body.get('job'):  # the side photo for a check already running
+                with JOBS_LOCK:
+                    job = JOBS.pop(body['job'], None)
+                if job is None:
+                    return self.send(404, {'error': 'that check is no longer running: take the photos again'})
+                for i, ph in enumerate(body.get('side') or [], 1):
+                    save_photo(ph['data'], job['dir'] / f'side_{i}.jpg', ph.get('crop'))
+                    job['side'].append(str(job['dir'] / f'side_{i}.jpg'))
+                job['event'].set()
+                job['thread'].join()
+                return self.send(200, job['result'])
             if u.path == '/api/validate/step':  # after a build step: a photo of the board, is it right? (validator)
                 from validator import arduino as step_check
                 d = RUNS / ('step-' + time.strftime('%Y%m%d-%H%M%S') + '-' + secrets.token_hex(2))

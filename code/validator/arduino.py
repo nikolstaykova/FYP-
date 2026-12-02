@@ -597,6 +597,25 @@ def _pick(photos, orient=None):
     return order, True, "", m, geo
 
 
+def _side_read(top, side, orient):
+    """led_side.read on its own thread: {"thread", "pair"}. side: the side photos, or a function that waits for them
+    (the photo from above is checked while the learner is still taking the one from the side)."""
+    import threading
+    job = {}
+
+    def go():
+        try:
+            got = side() if callable(side) else side
+            if got:
+                from validator import led_side
+                job["pair"] = led_side.read(top, got[0], orient)
+        except Exception:
+            job["pair"] = None
+    job["thread"] = threading.Thread(target=go, daemon=True)
+    job["thread"].start()
+    return job
+
+
 def _geometry(photo, orient=None):
     """validator.geometry.analyse, never breaking a check (a photo it can't read just isn't helped). orient: which way
     up this lesson's board was taken before (geometry.orientation)."""
@@ -662,8 +681,28 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
                 "step": p["step"], "n": p["n"]}
     photos = photos[:2]
     pins = any(x["kind"] == "pin" for x in p["legs"])
-    if geo.get("trusted") and geo.get("closeup") and not pins:
-        zoomed, zcost = {"board": None, "arduino": None}, 0  # geometry's close-up: no need to ask Haiku where it is
+    # the LED's side photo is read on its own thread, alongside the main read (it may still be on its way: `side`
+    # can be a function that waits for it, so the check starts with the photo from above; 2 Dec, the wait halved)
+    side_job = None
+    if side:
+        side_job = _side_read(photos[0], side, (state or {}).get("orient") or geo.get("orient"))
+    ov = None
+    if pins:  # the Arduino straightened onto a reference of the same board, every pin's name at its opening
+        try:
+            from validator import uno_overlay
+            ov = uno_overlay.analyse(photos[0])
+        except Exception:
+            ov = None
+    if geo.get("trusted") and geo.get("closeup") and (not pins or ov):
+        # code found both: the board (geometry's close-up) and the Arduino (the overlay); no need to ask Haiku where
+        # they are (it took about 6 s a check, 2 Dec); the Arduino's close-up is cut out by its blue board
+        zoomed, zcost = {"board": None, "arduino": None}, 0
+        if pins:
+            try:
+                from validator import board as _board
+                zoomed["arduino"] = _board.arduino_crop(photos[0])
+            except Exception:
+                pass
     else:
         # Haiku's tight box on the header (43/43 pins with it, 18 Nov); when it finds no Arduino, code cuts the whole
         # Arduino out by its blue board instead
@@ -674,14 +713,8 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
                 zoomed["arduino"] = _board.arduino_crop(photos[0])
             except Exception:
                 pass
-    if pins:  # the Arduino straightened onto a reference of the same board, every pin's name at its opening
-        try:
-            from validator import uno_overlay
-            ov = uno_overlay.analyse(photos[0])
-        except Exception:
-            ov = None
-        if ov:
-            zoomed["arduino_numbered"] = (ov["image"], "image/jpeg")
+    if ov:
+        zoomed["arduino_numbered"] = (ov["image"], "image/jpeg")
     if geo.get("trusted"):
         zoomed = {"numbered": (geo["numbered"], "image/jpeg"), **zoomed}
         if geo.get("closeup"):
@@ -699,9 +732,10 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
              {"what": "step check" + (" (" + " + ".join(k for k, v in zoomed.items() if isinstance(v, tuple)) + " close-ups + whole photo)" if any(isinstance(v, tuple) for v in zoomed.values()) else " (whole photo)"), **{k: st.get(k) for k in ("model", "seconds", "cost_usd")}}]
     snapped = _snap(p, readings, geo)
     from_side = []
-    if side:  # the LED's legs from the photo from above and the one from the side (led_side)
+    if side_job:  # the LED's legs from the photo from above and the one from the side (led_side)
         from validator import led_side
-        pair = led_side.read(photos[0], side[0], (state or {}).get("orient") or geo.get("orient"))
+        side_job["thread"].join()
+        pair = side_job.get("pair")
         from_side = led_side.merge(p, readings, pair)
         steps.append({"what": "LED legs from the side photo", "model": led_side.MODEL if pair else None,
                       "cost_usd": (pair or {}).get("cost_usd", 0), "columns": (pair or {}).get("columns"),

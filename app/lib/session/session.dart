@@ -102,6 +102,11 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   bool _stepArduino = false; // the step wires to the Arduino: one photo with the board and the Arduino
   bool _stepSide = false; // the step puts an LED in: a second photo, low from the side, shows the leg under its body
   Shot? _topShot; // that step's photo from above, waiting for the side photo
+  Future<(String, Map<String, dynamic>)>? _early; // the parts check of photo 1, started as soon as it was taken
+  Shot? _earlyFor;
+  Future<Map<String, dynamic>?>? _closeEarly; // the resistor close-up, sent as soon as it was taken
+  Shot? _closeFor;
+  Future<String?>? _sideJob; // an LED step's check, started with the photo from above (the side one joins it)
   GuideKind? _guide; // the short guide to the photos, over the camera while Pip explains (skippable)
   bool _gatherGuideShown = false;
   bool get _hasResistor => s.parts.any((p) => '${p.type ?? ''} ${p.what}'.toLowerCase().contains('resistor'));
@@ -432,6 +437,60 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     }
   }
 
+  /// The parts photo from above, checked as soon as it is taken (while the learner takes the resistor close-up):
+  /// the check is mostly the model looking at the photo, about 14 s (2 Dec), so most of it is done by the time they
+  /// tap Check. The close-up then answers the check's question about the resistor, as a close-up always does.
+  void _startEarly() {
+    // photo 2, the resistor close-up: sent as soon as photo 1's check is back (usually already, by the time it is
+    // taken), with that check's question, exactly as a close-up always is; nothing waits for the tap on Check
+    final early = _early;
+    if (!_lego && _photos.length == 2 && _hasResistor && early != null && identical(_photos.first, _earlyFor)) {
+      final close = _photos[1];
+      _closeFor = close;
+      _closeEarly = early.then((r) async {
+        final (up, st) = r;
+        return up.isEmpty ? null : await _closeupFor(up, st, close);
+      }).catchError((_) => null);
+      return;
+    }
+    if (_lego || _photos.length != 1) return;
+    final first = _photos.first;
+    _earlyFor = first;
+    _early = () async {
+      final up = await _api.upload(s.id, [first]);
+      final st = await _api.flow('first', {'upload': up, 'lesson': s.id});
+      return (up, st);
+    }();
+    _early!.catchError((_) => ('', <String, dynamic>{})); // used later, or not at all: never an unhandled error
+  }
+
+  /// The early check, when the photos are still the ones it started with (the first, and maybe the close-up).
+  Future<Map<String, dynamic>?> _earlyResult() async {
+    final early = _early;
+    if (early == null || _photos.isEmpty || !identical(_photos.first, _earlyFor) || _photos.length > 2) return null;
+    try {
+      final (up, st) = await early;
+      if (up.isEmpty) return null;
+      _upload = up;
+      if (_photos.length == 1) return st;
+      final close = _photos[1];
+      final sent = identical(close, _closeFor) ? await _closeEarly : null; // sent already, when it was taken
+      _closeEarly = null;
+      return sent ?? await _closeupFor(up, st, close);
+    } catch (_) {
+      return null; // checked again with every photo, as before
+    }
+  }
+
+  /// The resistor close-up answering the parts check's question about it (its bands); the check as it was when it
+  /// has no such question.
+  Future<Map<String, dynamic>> _closeupFor(String up, Map<String, dynamic> st, Shot close) async {
+    final asks = [for (final a in (st['asks'] as List? ?? const [])) a as Map];
+    final q = asks.where((a) => '${a['key']}'.contains('resistor')).firstOrNull ?? (asks.length == 1 ? asks.first : null);
+    if (q == null) return st;
+    return _api.flow('closeup', {'upload': up, 'photo': Api.dataUrl(close.bytes), 'crop': ?close.cropOrNull, 'key': q['key']});
+  }
+
   Future<Map<String, dynamic>> _checkParts() async {
     final card = _lego ? _gcard : null;
     if (_lego && (card == 0 || _b == null || !_b!.steps[card! - 1].isGather)) return {'error': 'show a gather card first (show_step)'};
@@ -441,6 +500,12 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       _last = null;
     });
     _go(Stage.result);
+    final early = await _earlyResult();
+    _early = null;
+    if (early != null) {
+      _show(early);
+      return _told(early);
+    }
     try {
       _upload = await _api.upload(s.id, _photos);
       final st = await _api.flow('first', {'upload': _upload, 'lesson': s.id, 'card': ?card});
@@ -547,6 +612,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
 
   void _startFraming() {
     _frameTimer?.cancel();
+    _sideJob = null; // a fresh photo from above: an earlier started check is not used
     _okRun = 0;
     _softRun = 0;
     _ready = false;
@@ -680,6 +746,11 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
 
   /// An LED step: the photo from above is taken; now the one low from the side (its legs under the body).
   void _toSide(Shot top) {
+    // the photo from above is checked now, while they take the one from the side (it joins the same check)
+    _sideJob = _api
+        .validateStepStart(s.id, _i + 1, [top, ..._burstExtras], _stepState())
+        .then<String?>((j) => j)
+        .catchError((_) => null);
     setState(() {
       _topShot = top;
       _topExtras = _burstExtras;
@@ -698,15 +769,26 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   /// The step check: the photo to the server, the verdict on the step card, their columns from now on.
   /// side: an LED step's photo low from the side (photo is then the one from above).
   Future<Map<String, dynamic>> _validateStep(Shot photo, {Shot? side}) async =>
-      _runStepCheck(() {
+      _runStepCheck(() async {
         final extras = side == null ? _burstExtras : _topExtras; // frames from lining up, when the photo took itself
+        final job = side == null ? null : await _sideJob;
+        _sideJob = null;
         _burstExtras = [];
         _topExtras = [];
         _topShot = null;
         _burst.clear();
-        return _api.validateStep(s.id, _i + 1, [photo, ...extras], {'where': _where, if (_swaps.isNotEmpty) 'theirs': _swaps, 'orient': ?_orient},
-            side: side == null ? null : [side]);
+        if (side != null && job != null) {  // the photo from above is being checked already: only the side one goes
+          try {
+            return await _api.validateSide(job, [side]);
+          } catch (_) {
+            // that check is gone (the server restarted): send both photos as before
+          }
+        }
+        return _api.validateStep(s.id, _i + 1, [photo, ...extras], _stepState(), side: side == null ? null : [side]);
       });
+
+  /// What the step check needs to know besides the photos: their places so far, their parts, which way up.
+  Map<String, dynamic> _stepState() => {'where': _where, if (_swaps.isNotEmpty) 'theirs': _swaps, 'orient': ?_orient};
 
   /// What the learner says about the legs the photo could not show, judged like a photo.
   Future<Map<String, dynamic>> _tellPlaces(Map<String, dynamic> places) async {
@@ -829,6 +911,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     }
     setState(() => _photos.add(p));
     _lastPhotoAt = DateTime.now();
+    _startEarly();
     _tell(_photos.length == 1 && _hasResistor
         ? '(Photo 1 taken. The screen already asks for the resistor close up: say at most "Got it, now the resistor '
             'close up". Do not explain it again, do not check yet.)'

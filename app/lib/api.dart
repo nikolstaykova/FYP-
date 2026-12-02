@@ -147,6 +147,23 @@ class Api {
 
   /// After a build step: photos of the board, and is every leg where it should be? (code/validator)
   /// state: the learner's places so far ({"where": {lesson place: theirs}}), sent back updated.
+  /// An LED step: the photo from above goes now and is checked while the learner takes the one from the side.
+  /// Returns the running check's id; the side photo joins it (validateSide).
+  Future<String> validateStepStart(String lesson, int step, List<Shot> photos, Map<String, dynamic> state) async =>
+      ((await _post('/api/validate/step/start', {
+        'lesson': lesson,
+        'step': step,
+        'state': state,
+        'photos': [for (final p in photos) {'data': _dataUrl(p.bytes), 'crop': ?p.cropOrNull}],
+      })) as Map<String, dynamic>)['job'] as String;
+
+  /// The side photo for a check already running (validateStepStart): the result when it is done.
+  Future<Map<String, dynamic>> validateSide(String job, List<Shot> side) async =>
+      (await _post('/api/validate/step', {
+        'job': job,
+        'side': [for (final p in side) {'data': _dataUrl(p.bytes), 'crop': ?p.cropOrNull}],
+      })) as Map<String, dynamic>;
+
   Future<Map<String, dynamic>> validateStep(String lesson, int step, List<Shot> photos, Map<String, dynamic> state,
           {List<Shot>? side}) async =>
       (await _post('/api/validate/step', {

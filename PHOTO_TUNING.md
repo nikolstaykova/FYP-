@@ -657,3 +657,22 @@ Before the rules above: Opus's own check passed the Due's power row 0.85 off, an
 at its ends); the contrast and both-ways fit are what stop those. End to end on Commons for the Leonardo: 6 free
 photos found, the first refused (not straight), the second kept: the one chosen by hand (about 8¢). The Zero: no
 photo on Commons.
+
+## 20. Speed (2 December)
+
+Measured where the wait goes (the learner: "why is it so slow"). A step check on the server, Arduino step: about 23 s
+(Opus reading the photos 12.5, Haiku finding the board and the Arduino 6.0, code 2.8); an LED step another 6 s (the
+side photo's read, after the main one); the parts check about 16-23 s after tapping Check (the first look, then the
+resistor close-up read after it).
+
+| Change | Before | After |
+|---|---|---|
+| No Haiku when code found both the board (geometry) and the Arduino (the pin overlay) | 22.8 s | 18.2 s (Arduino step) |
+| LED step: the photo from above checked as soon as it is taken; the side photo joins the running check, read alongside the main read | about 17 s after the side photo | 6.1 s after it |
+| Parts check: photo 1 checked as soon as it is taken; the resistor close-up sent as soon as it is taken, with that check's question | 23.3 s after tapping Check | 5.7 s (14 s on a cold server) |
+
+Same results: the reads are the same calls with the same inputs, only started sooner. Tried and not kept:
+- smaller photos (2400 px, JPEG 85: 1 MB -> 333 KB): on 16 step photos 4 came out differently (an Arduino not
+  recognised, connector ends sure or not); recompressed at full size: 15/16 the same for only 16% smaller. Kept as they are.
+- the resistor close-up read on its own, without the first check's question: unsure (read 220 as 720), so read again:
+  slower. It is sent with the first check's question instead, as soon as that check is back.
