@@ -103,6 +103,16 @@ def _board(physical, cards):
 VISIBLE_MA = 5.0  # the least LED current that still lights it clearly (an assumption, stated where it is used)
 
 
+def _led_like(card):
+    """An LED, or a display made of LEDs (a 7-segment display, an LED bar, an LED matrix): a resistor in series with
+    it limits an LED's current, so any value keeping that current in range will do. 2 Dec: a 7-segment display's
+    common resistor was held to the lesson's 330 ohm (+-10%), so the learner's 270 ohm was refused."""
+    if card.get("category") == "led":
+        return True
+    text = " ".join(str(x) for x in [card.get("part_type_id"), card.get("display_name"), *(card.get("aliases") or [])]).lower()
+    return card.get("category") in ("display", "led-display") and bool(re.search(r"segment|\bled\b|led bar|matrix", text))
+
+
 def _substitutions(physical, cards, program, derived):
     """What may differ from the lesson and still be right (DATA_STRUCTURE.md §3.7).
       pins   for each board pin the code uses: what the code needs from it, the pins that can stand in (pins.py)
@@ -143,9 +153,12 @@ def _substitutions(physical, cards, program, derived):
             continue
         if rule.get("value") in ("by role", "by-role") and card.get("category") == "resistor":  # metadata stores codes
             led = next((m.split(":")[0] for net in derived for m in net if m.startswith(n["id"] + ":")
-                        for m in net if (definition(cards, types.get(m.split(":")[0], ""))[0] or {}).get("category") == "led"), None)
+                        for m in net if _led_like(definition(cards, types.get(m.split(":")[0], ""))[0] or {})), None)
             led_card = definition(cards, types.get(led, ""))[0] or {} if led else {}
             el = led_card.get("electrical") or {}
+            if led and not (el.get("forward_v") and el.get("current_ma")):
+                # an LED display (7-segment, bar, matrix) whose card has no electrical facts: a plain LED's
+                el = {**((definition(cards, "led")[0] or {}).get("electrical") or {}), **{k: v for k, v in el.items() if v}}
             if led and el.get("forward_v") and el.get("current_ma"):
                 drop = logic_v - float(el["forward_v"])
                 rule = {"value_ohms": [round(drop / (float(el["current_ma"]) / 1000)), round(drop / (VISIBLE_MA / 1000))],

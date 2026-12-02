@@ -686,3 +686,17 @@ is the computer's processor for code's part (straightening the board, the Arduin
 work each), and Python runs much of that one thread at a time. For more learners: run the server on a machine with
 more cores (the Hetzner server), the image work in separate processes, and keep an eye on the model provider's
 per-minute limits (each check is one or two Opus calls with several images).
+
+## 21. "It didn't find the resistor" (2 December run, 7-segment lesson)
+
+It did: Haiku and Opus both read the close-up red, violet, brown, gold = 270 ohm, which is right (the learner thought
+it was 220). Two faults after that:
+- **The value was refused.** The lesson's rule for its resistor came out "not in series with an LED: keep the lesson's
+  value" (330 ohm, within 10%), because only a part of category "led" counted as an LED; the display's card is
+  category "display". A display made of LEDs (7-segment, LED bar, LED matrix) now counts too, with a plain LED's
+  electrical figures when its card has none: the display's resistor may be 150-600 ohm, as for an LED (Blink).
+  The run re-judged: every part found, no questions.
+- **The question said "I can't see a resistor"** when it had seen one and refused its value. When a part is refused
+  for its value, the question now says so: "I can see a resistor, but it won't do here: (why)".
+Also: rebuilding a lesson kept its "verified" mark only in the catalogue row, not in the record (fixed, the mark is
+set before the files are written; Blink rebuilt and still verified).

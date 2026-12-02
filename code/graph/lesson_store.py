@@ -102,6 +102,10 @@ def register(entry, graphs, store=None):
     if entry.get("lesson_type") == "lego" and graphs.get("instruction"):  # the gather cards, made once, stored
         from graph import lego_gather
         lego_gather.add_cards(graphs)
+    if graphs.get("lesson") is not None:
+        # a lesson made again keeps its mark (a person checked it; a rebuild is not a reason to forget that)
+        before = _read(d / "lesson.json", {}) or {}
+        graphs["lesson"]["verified"] = bool(graphs["lesson"].get("verified", before.get("verified", False)))
     reps = {}
     for kind in KINDS:  # the graphs first, so the lesson record can point to them
         g = graphs.get(kind)
@@ -111,9 +115,6 @@ def register(entry, graphs, store=None):
     for kind in KINDS:
         if graphs.get(kind) is not None:
             (d / f"{kind}.json").write_text(json.dumps(graphs[kind], indent=1))
-    # verified: a person built it and checked it works; every new lesson starts unverified (set by verify())
-    if graphs.get("lesson") is not None:
-        graphs["lesson"].setdefault("verified", False)
     row = {"lesson_id": entry["lesson_id"], "name": entry["title"], "lesson_type": entry["lesson_type"],
            "lesson": reps["lesson"], "verified": bool((graphs.get("lesson") or {}).get("verified"))}
     from graph.filelock import locked

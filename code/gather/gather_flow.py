@@ -187,9 +187,16 @@ def asks(res, objects, parts, dismissed=(), limit=3):
         if r["status"].startswith("missing"):
             parts_ = r["status"].split()
             have = r["need"] - int(parts_[1]) if len(parts_) > 1 else 0
-            msg = (f"I can only see {have} of the {r['need']} {r['part']} the lesson needs." if have else
-                   f"I can't see {_thing(r['part'])}, which the lesson needs.") + \
-                " If you have one, take a photo of it; if not, tap \u201cI don't have it\u201d."
+            why = str(r.get("why") or "")
+            if not have and re.search(r"\d+\s*Ω|ohm", why):
+                # one was seen but its value will not do (2 Dec: "I can't see a resistor" when it had read the learner's
+                # 270 ohm and refused it): say what was found and why
+                msg = (f"I can see a resistor, but it won't do here: {why}. If you have another one, take a photo of "
+                       "it; if not, tap \u201cI don't have it\u201d.")
+            else:
+                msg = (f"I can only see {have} of the {r['need']} {r['part']} the lesson needs." if have else
+                       f"I can't see {_thing(r['part'])}, which the lesson needs.") + \
+                    " If you have one, take a photo of it; if not, tap \u201cI don't have it\u201d."
         else:
             msg = f"I'm not sure about the {r['part']}. Can you take a close-up of it?"
         out.append({"key": f"p:{r['type']}", "kind": "find", "part": r["part"], "type": r["type"], "message": msg})
