@@ -6,13 +6,15 @@ int _int(Object? v, [int d = 0]) => v is int ? v : v is num ? v.toInt() : int.tr
 
 /// One lesson in the list (/api/lessons).
 class LessonSummary {
-  LessonSummary({required this.id, required this.name, required this.type, this.kind, this.parts = const []});
+  LessonSummary({required this.id, required this.name, required this.type, this.kind, this.parts = const [],
+      this.verified = false});
 
   final String id;
   final String name;
   final String type; // "arduino" or "lego"
   final String? kind; // LEGO: "3D model" or "booklet"
   final List<Piece> parts; // Arduino: everything the lesson needs
+  final bool verified; // a person built it and checked it works (the lesson's "verified")
 
   bool get isLego => type == 'lego';
   bool get isBooklet => kind == 'booklet';
@@ -22,6 +24,7 @@ class LessonSummary {
         name: (j['name'] ?? j['id']) as String,
         type: (j['type'] ?? 'arduino') as String,
         kind: j['kind'] as String?,
+        verified: j['verified'] == true,
         parts: [
           for (final p in (j['parts'] as List? ?? const []))
             Piece(

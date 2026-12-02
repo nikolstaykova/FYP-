@@ -85,8 +85,19 @@ def lessons():
         except Exception:
             continue
         out.append({'id': row["lesson_id"], 'name': rec.get('name') or row["lesson_id"], 'type': 'arduino',
-                    'parts': parts})
+                    'parts': parts, 'verified': bool(row.get('verified'))})
     return sorted(out, key=lambda x: x["name"].lower())
+
+
+SHOWN = HERE / 'shown_lessons.json'  # {"lessons": [ids]}: only these Arduino lessons are listed in the app; no file: all
+
+
+def shown_lessons():
+    """The lessons the app lists, in this order, when shown_lessons.json names them (else None: every lesson)."""
+    try:
+        return json.loads(SHOWN.read_text()).get('lessons') or None
+    except (OSError, ValueError):
+        return None
 
 
 def lego_lessons():
@@ -94,7 +105,8 @@ def lego_lessons():
     from graph import lesson_store
     rows = [r for r in lesson_store.catalogue()["lessons"] if r.get("lesson_type") == "lego"]
     return sorted(({"id": r["lesson_id"], "name": r.get("name") or r["lesson_id"], "type": "lego",
-                    "kind": "booklet" if r["lesson_id"].endswith("-pdf") else "3D model", "parts": []} for r in rows),
+                    "kind": "booklet" if r["lesson_id"].endswith("-pdf") else "3D model", "parts": [],
+                    "verified": bool(r.get("verified"))} for r in rows),
                   key=lambda x: (x["name"].lower(), x["kind"]))
 
 
@@ -349,7 +361,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(q):
             return self.send(403, {'error': 'wrong or missing key in the link'})
         if u.path == '/api/lessons':
-            return self.send(200, lessons() + (lego_lessons() if q.get('all') else []))
+            only = shown_lessons()  # the Arduino lessons to list (a test); LEGO as before
+            ard = [x for x in lessons() if not only or x['id'] in only]
+            return self.send(200, ard + (lego_lessons() if q.get('all') else []))
         if u.path == '/api/lesson':  # everything a lesson needs, loaded when it is chosen
             from tutor import live
             lid = q.get('id', [''])[0]

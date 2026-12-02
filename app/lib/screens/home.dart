@@ -8,7 +8,7 @@ import '../widgets/bouncy.dart';
 import 'connect.dart';
 import 'lesson.dart';
 
-enum _Filter { all, electronics, lego }
+enum _Filter { all, verified, electronics, lego }
 
 /// Every lesson from the server (the lesson database), to choose from.
 class HomeScreen extends StatefulWidget {
@@ -30,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<LessonSummary> _shown(List<LessonSummary> all) => all.where((l) {
+        if (_filter == _Filter.verified && !l.verified) return false;
         if (_filter == _Filter.electronics && l.isLego) return false;
         if (_filter == _Filter.lego && !l.isLego) return false;
         return _q.isEmpty || l.name.toLowerCase().contains(_q) || l.id.toLowerCase().contains(_q);
@@ -89,6 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(children: [
                       _chip('All', _Filter.all, Icons.apps_rounded, Theme.of(context).colorScheme.onSurface),
+                      _chip('Verified', _Filter.verified, Icons.verified_rounded, Pq.have),
                       _chip('Electronics', _Filter.electronics, Icons.memory_rounded, Pq.electronics),
                       _chip('LEGO', _Filter.lego, Icons.extension_rounded, Pq.lego),
                     ]),
@@ -180,6 +182,7 @@ class _LessonCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
               Hero(
                 tag: 'icon-${lesson.id}',
                 child: Container(
@@ -189,6 +192,18 @@ class _LessonCard extends StatelessWidget {
                   child: Icon(Pq.iconFor(lesson), color: Colors.white),
                 ),
               ),
+              const Spacer(),
+              if (lesson.verified)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: Pq.have.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.verified_rounded, size: 14, color: Pq.have),
+                    SizedBox(width: 4),
+                    Text('Verified', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Pq.have)),
+                  ]),
+                ),
+              ]),
               const Spacer(),
               Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(height: 1.15)),
               const SizedBox(height: 4),

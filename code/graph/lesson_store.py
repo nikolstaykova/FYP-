@@ -111,8 +111,11 @@ def register(entry, graphs, store=None):
     for kind in KINDS:
         if graphs.get(kind) is not None:
             (d / f"{kind}.json").write_text(json.dumps(graphs[kind], indent=1))
+    # verified: a person built it and checked it works; every new lesson starts unverified (set by verify())
+    if graphs.get("lesson") is not None:
+        graphs["lesson"].setdefault("verified", False)
     row = {"lesson_id": entry["lesson_id"], "name": entry["title"], "lesson_type": entry["lesson_type"],
-           "lesson": reps["lesson"]}  # the index; the record holds the rest
+           "lesson": reps["lesson"], "verified": bool((graphs.get("lesson") or {}).get("verified"))}
     from graph.filelock import locked
     with locked(store / "catalogue.json"):  # lessons made side by side (a batch) each add their row
         cat = catalogue(store)
@@ -120,6 +123,26 @@ def register(entry, graphs, store=None):
         (store / "catalogue.json").write_text(json.dumps(cat, indent=1))
     sync_db(entry["lesson_id"], store)
     return row
+
+
+def verify(lesson_ids, verified=True, store=None):
+    """Mark lessons verified (a person built them and checked they work) or not: in each lesson's record, its
+    catalogue row and the database. ./pinpoint lesson_store verify blink [--not]"""
+    store = store or STORE
+    from graph.filelock import locked
+    with locked(store / "catalogue.json"):
+        cat = _read(store / "catalogue.json", {"lessons": []})
+        for r in cat["lessons"]:
+            if r["lesson_id"] in lesson_ids:
+                r["verified"] = verified
+        (store / "catalogue.json").write_text(json.dumps(cat, indent=1))
+    for lid in lesson_ids:
+        f = store / lid / "lesson.json"
+        if f.exists():
+            rec = json.loads(f.read_text())
+            rec["verified"] = verified
+            f.write_text(json.dumps(rec, indent=1))
+        sync_db(lid, store)
 
 
 def sync_db(lesson_id, store=None):
@@ -762,7 +785,20 @@ def main(argv=None):
     sub.add_parser("validate", help="every stored lesson and every part against the data structure's rules")
     ga = sub.add_parser("gather", help="(re)make the gather cards of stored LEGO lessons and send them to the database")
     ga.add_argument("ids", nargs="*", help="lesson ids (default: every LEGO lesson)")
+    v = sub.add_parser("verify", help="mark lessons verified (built and checked by a person), or not with --not")
+    v.add_argument("ids", nargs="*", help="lesson ids (with --all-unverified: none)")
+    v.add_argument("--not", dest="no", action="store_true")
+    v.add_argument("--all-unverified", action="store_true", help="give every lesson without the mark verified=false")
     a = ap.parse_args(argv)
+    if a.cmd == "verify":
+        if a.all_unverified:
+            ids = [r["lesson_id"] for r in _read(STORE / "catalogue.json", {"lessons": []})["lessons"] if "verified" not in r]
+            verify(ids, False)
+            print(f"{len(ids)} lessons marked not verified")
+        if a.ids:
+            verify(a.ids, not a.no)
+            print(f"{', '.join(a.ids)}: {'not ' if a.no else ''}verified")
+        return
     if a.cmd == "gather":
         ids = a.ids or [r["lesson_id"] for r in catalogue()["lessons"] if r.get("lesson_type") == "lego"]
         for lid in ids:

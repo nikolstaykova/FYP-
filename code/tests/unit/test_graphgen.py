@@ -191,7 +191,7 @@ def _lesson_store(tmp_path):
 def test_lesson_store_assembles_and_links(tmp_path):
     lg, _ = _lesson_store(tmp_path)
     row = lg.catalogue(tmp_path)["lessons"][0]
-    assert set(row) == {"lesson_id", "name", "lesson_type", "lesson"}  # the index points to the record only
+    assert set(row) == {"lesson_id", "name", "lesson_type", "lesson", "verified"}  # the index points to the record (and the mark)
     assert lg._load("toy", tmp_path)[0]["representations"]["document"] is None  # a lesson lists only what it has
     view = lg.assemble("toy", store=tmp_path)
     assert view["checks"]["problems"] == []

@@ -168,7 +168,8 @@ def lesson_rows(lesson_id, store=None):
     rows_ = index.get("lessons", [])
     pos = next((k for k, r in enumerate(rows_) if r["lesson_id"] == lesson_id), None)
     row = rows_[pos] if pos is not None else None
-    lesson.update(flat({"src": json.dumps(rec, ensure_ascii=False), "src_row": json.dumps(row) if row else None,
+    lesson.update(flat({"verified": bool((row or {}).get("verified")),  # a person built it and checked it works
+                        "src": json.dumps(rec, ensure_ascii=False), "src_row": json.dumps(row) if row else None,
                         "row_seq": pos,
                         "src_instruction": json.dumps({k: v for k, v in ins.items() if k not in ("nodes", "edges")})
                         if (d / "instruction.json").exists() else None,
