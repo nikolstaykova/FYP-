@@ -97,6 +97,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   final Map<String, dynamic> _where = {}; // the learner's places so far: lesson place -> theirs ("15t" -> "16t")
   bool _stepPending = false; // the browser: a step check waits for the learner's photo
   bool _checkingStep = false;
+  int _checksOpened = 0; // step checks the camera has opened for in this lesson
   // the live camera lines the board up by itself: a frame about once a second to the server's free check; when the
   // board is ready twice running, that frame is the photo
   bool _stepArduino = false; // the step wires to the Arduino: one photo with the board and the Arduino
@@ -155,7 +156,9 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   @override
   void initState() {
     super.initState();
-    pip.holdWhile = () => _stepPending || _checkingStep; // quiet until the step's check has come back
+    // quiet until the step's check has come back; the first two checks of a lesson let Pip say how to take the photo
+    // while the camera is open (the learner: once or twice, not every time)
+    pip.holdWhile = () => _checkingStep || (_stepPending && _checksOpened > 2);
     _life; // wake Pip when the page or app comes back to the front
     pip.addListener(_onPip);
     _load();
@@ -336,8 +339,8 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         }
       case 'check_step':
         if (_stepPending && _stage == Stage.camera) {  // already open (they said "done", or tapped): just wait
-          return {'waiting': 'NO RESULT YET. The camera is already open for this step: say nothing (the screen shows '
-              'them what to do; the photo takes itself), and wait for the result. Do not read the step again.'};
+          return {'waiting': 'NO RESULT YET. The camera is already open for this step: ${_photoTip()}and wait for the '
+              'result. Do not read the step again.'};
         }
         final cur = _b?.steps[_i];
         if (cur == null || _stage != Stage.build || !_checkable(cur)) {
@@ -349,8 +352,8 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         setState(() => _stepPending = true);
         await _openCamera();
         return {
-          'waiting': 'NO PHOTO YET, so there is no result: say nothing (the camera screen shows them how to take it; '
-              'the photo takes itself). Wait: the result comes to you as soon as it is taken.'
+          'waiting': 'NO PHOTO YET, so there is no result: ${_photoTip()}and wait: the result comes to you as soon as '
+              'it is taken.'
         };
       case 'tell_places':
         final places = <String, dynamic>{
@@ -610,6 +613,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   }
 
   void _startFraming() {
+    _checksOpened++;
     _frameTimer?.cancel();
     _sideJob = null; // a fresh photo from above: an earlier started check is not used
     _okRun = 0;
@@ -785,6 +789,12 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         }
         return _api.validateStep(s.id, _i + 1, [photo, ...extras], _stepState(), side: side == null ? null : [side]);
       });
+
+  /// What Pip says while the camera is open for a step check: how to take the photo, the first two times in a lesson;
+  /// after that nothing (the camera screen shows it).
+  String _photoTip() => _checksOpened <= 2
+      ? 'say once, in a few words, "Hold the phone over the board; it takes the photo itself", then nothing more, '
+      : 'say nothing (they know how by now; the camera screen shows it), ';
 
   /// What the step check needs to know besides the photos: their places so far, their parts, which way up.
   Map<String, dynamic> _stepState() => {'where': _where, if (_swaps.isNotEmpty) 'theirs': _swaps, 'orient': ?_orient};
