@@ -218,7 +218,7 @@ def flow(action, upload, body):
     if action == 'first':
         rec, _ = gather.lesson(body['lesson'])
         photos = sorted(str(p) for p in d.glob('photo_*.jpg'))
-        seen, stats = gather_flow.first_look(photos, rec)
+        seen, stats = gather_flow.first_look(photos, rec, bands=not body.get('closeup_coming'))
         st = {'lesson': body['lesson'], 'seen': seen, 'dismissed': [], 'closeups': [],
               'steps': [{'what': 'first look', **{k: stats.get(k) for k in ('model', 'seconds', 'cost_usd')}}]}
         res = gather.check(st['lesson'], photos, research=False, seen=seen)

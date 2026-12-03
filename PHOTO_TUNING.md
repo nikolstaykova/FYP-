@@ -746,3 +746,19 @@ set before the files are written; Blink rebuilt and still verified).
 - Tracing one wire among eight crossing ones is the hard part (the learner). Next idea: what is NEW since the last
   checked photo, found by code: both photos straightened (the board by its holes, the Arduino by its overlay), the
   hole or pin opening that changed is the new wire's end.
+
+### 22.2 Fade run (3 December): repeats, a wire taken for another, pins one off, slow
+
+- **Pip said the same sentence three times**: the learner tapped Start building five times, and each tap went
+  through Pip ("call start_building"), which answered by repeating itself. Buttons on the screen now act at once in
+  the app (Start building moves on; Check runs the check) and Pip is told what happened.
+- **The ground wire was read where the step before's wire goes** (pin 9, column 23, twice). Two wires cannot share
+  an Arduino socket: a pin read that an earlier wire is already in gets one more look, told it is taken; if the
+  model still says so, that wire's ends are unsure and the learner is asked. Replayed: "wrong: in pin 9" became
+  "pin 9 already has the earlier wire in it ... where does this one go?".
+- **A wire in pin 9 read as 8, then as 10**: the connector leans in the photo and sits between two labels. A pin
+  read one socket from where it should be is now asked ("is it in pin 9?") instead of called wrong.
+- **Slow parts check** (photo 1: 20 s, of which 6.5 s the model): the band reader ran on the photo of all the parts
+  (about 11 s) although the resistor close-up was on its way, and read the bands again. When a close-up follows,
+  the first look no longer reads bands.
+- Next (the learner's point: tracing one wire among many): find what is new since the last checked photo by code.

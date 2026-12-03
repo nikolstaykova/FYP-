@@ -460,7 +460,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     _earlyFor = first;
     _early = () async {
       final up = await _api.upload(s.id, [first]);
-      final st = await _api.flow('first', {'upload': up, 'lesson': s.id});
+      final st = await _api.flow('first', {'upload': up, 'lesson': s.id, if (_hasResistor) 'closeup_coming': true});
       return (up, st);
     }();
     _early!.catchError((_) => ('', <String, dynamic>{})); // used later, or not at all: never an unhandled error
@@ -943,11 +943,17 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     _tell('(The learner picked ${shots.length} photo(s) from the gallery: ${_photos.length} so far.)');
   }
 
+  /// Check, tapped: the app checks at once (3 Dec: asked through Pip, it answered taps by repeating itself), and
+  /// Pip is given the result to tell them.
+  bool _checkingParts = false;
   Future<void> _checkTapped() async {
-    if (pip.on) {
-      _tell('(The learner tapped Check: call check_parts now.)');
-    } else {
-      await _checkParts();
+    if (_checkingParts) return; // tapped again while checking
+    _checkingParts = true;
+    try {
+      final r = await _checkParts();
+      if (pip.on) pip.tell('(The learner tapped Check. The parts check: ${jsonEncode(r)}. Tell them what it means.)', now: true);
+    } finally {
+      _checkingParts = false;
     }
   }
 
@@ -1377,10 +1383,11 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
               if (_lego) {
                 final n = _showStep(_gcard + 1);
                 _tell('(The learner tapped Back to building: the screen shows card $n. Teach it.)');
-              } else if (pip.on) {
-                _tell('(The learner tapped Start building: call start_building.)');
               } else {
-                runTool('start_building', {});
+                // the app moves on at once; Pip is told the new step (taps through Pip were answered by repeating)
+                runTool('start_building', {}).then((r) {
+                  if (pip.on) _toldStep('The learner tapped Start building', '${r['step']}' == '0' ? 1 : (r['step'] as int? ?? 1));
+                });
               }
             },
           ),

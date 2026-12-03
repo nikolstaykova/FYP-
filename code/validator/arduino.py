@@ -555,6 +555,55 @@ def _pin_norm(pin):
     return "GND" if p.startswith("GND") else p
 
 
+def _pin_sense(plan_, readings, state, photos, zoomed):
+    """Two checks on the Arduino pins the model read for this step's wires (3 Dec run):
+    - a pin that an earlier wire is already in: two wires cannot share a socket, so the model has followed the earlier
+      wire (the ground wire was read "in pin 9", where the signal wire of the step before goes). It looks once more,
+      told that pin is taken; if it still says so, the leg is unsure and asked.
+    - a pin one socket from the one it should be in: the connectors lean in a photo, so 9 can look like 8 or 10 (read
+      8, then 10, for a wire in 9). It is asked ("is it in pin 9?") rather than called wrong.
+    Returns steps for the log."""
+    where = (state or {}).get("where") or {}
+    taken = {_pin_norm(their(where, "pin", e["lesson"]).split(":", 1)[-1]) for e in plan_["earlier"] if e["kind"] == "pin"}
+    taken.discard("GND")  # several wires may go to the GND pins
+    steps, again = [], []
+    for x in plan_["legs"]:
+        r = readings.get(x["key"])
+        if x["kind"] != "pin" or not r or r.get("sure") is False:
+            continue
+        if _pin_norm(r.get("pin")) in taken:
+            again.append(x["key"])
+    if again:
+        pins = sorted({_pin_norm(readings[k].get("pin")) for k in again})
+        note = (f"Pin {', '.join(pins)} already has a wire from an earlier step in it, and two wires cannot share a "
+                f"socket: that wire is not this step's. Find this step's NEW wire and follow it to its own pin.")
+        more, _, st = look(photos, dict(plan_, note=((plan_.get("note") or "") + " " + note).strip()), state,
+                           keys=again, zoomed=zoomed)
+        steps.append({"what": "pin read again (that pin was taken)", **{k: st.get(k) for k in ("model", "seconds", "cost_usd")}})
+        for k in again:
+            got = more.get(k)
+            if got and _pin_norm(got.get("pin")) not in taken and got.get("sure") is not False:
+                readings[k] = got
+            else:
+                readings[k] = dict(readings[k], sure=False,
+                                   why=f"pin {_pin_norm(readings[k].get('pin'))} already has the earlier wire in it")
+                # it followed the earlier wire: this wire's other end was read on that wire too
+                part = next(x["leg"].split(":")[0] for x in plan_["legs"] if x["key"] == k)
+                for y in plan_["legs"]:
+                    if y["key"] != k and y["leg"].split(":")[0] == part and readings.get(y["key"]):
+                        readings[y["key"]] = dict(readings[y["key"]], sure=False,
+                                                  why="I may have followed the earlier wire; where does this one go?")
+    for x in plan_["legs"]:
+        r = readings.get(x["key"])
+        if x["kind"] != "pin" or not r or r.get("sure") is False:
+            continue
+        got, want = _pin_norm(r.get("pin")), _pin_norm(their(where, "pin", x["lesson"]).split(":", 1)[-1])
+        if got.isdigit() and want.isdigit() and abs(int(got) - int(want)) == 1:
+            readings[x["key"]] = dict(r, sure=False, candidates=[got, want],
+                                      why=f"it looks like pin {got}, right next to pin {want}: is it in pin {want}?")
+    return steps
+
+
 def _hidden_leg(plan_, readings):
     """An LED seen from above hides its legs under its body: when one leg is read for sure and the other is unsure but
     read one or two columns from it, in the same half (an LED's legs are 2.54 mm apart, one column), that is where it
@@ -804,6 +853,7 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
             if b and a != b:
                 readings[k].update(sure=False, candidates=[a, b],
                                    why=f"two reads disagree: pin {a} or pin {b}? Ask which one it is.")
+    steps += _pin_sense(p, readings, state, photos, zoomed)
     res = judge(p, readings, state)
     unsure = [r["key"] for r in res["legs"] if r["status"] == "unsure"]
     if unsure and SECOND != FIRST:  # the same photo, the bigger model, only those legs

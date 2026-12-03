@@ -78,16 +78,17 @@ ASK_FIELD = ('- ask: only when `unsure` is not empty: one short, friendly questi
              'light?"). Otherwise "".')
 
 
-def first_look(photos, rec, model=FIRST, small=True):
+def first_look(photos, rec, model=FIRST, small=True, bands=True):
     """small: send the photos at 768 px, JPEG 35 (CHECKER.md §3.7); False sends them as they are (the cost tests
-    make their own sizes)."""
+    make their own sizes). bands=False: no band reading here (a resistor close-up is on its way: 3 Dec, reading the
+    bands from the photo of all the parts took about 11 s, then the close-up read them again)."""
     images = [vlm.shrink(p) if small else (pathlib.Path(p).read_bytes(), vlm.media_type(p)) for p in photos]
     text = (gather.LOOK + "\n" + ASK_FIELD + "\n\nThe photos are numbered in the order given (Photo 1, Photo 2, ...). "
             + lesson_text(rec) + "\nList every object in the photos. " + ANSWER.replace('"unsure": ""', '"unsure": "", "ask": ""'))
     out, stats, _ = vlm.ask(model, images, text, effort="low")
     stats["raw"] = out[:6000]
     seen = to_seen(vlm.json_objects(out), extra=("ask",))
-    stats["cost_usd"] = round((stats.get("cost_usd") or 0) + read_resistors(seen, photos), 6)
+    stats["cost_usd"] = round((stats.get("cost_usd") or 0) + (read_resistors(seen, photos) if bands else 0), 6)
     return seen, stats
 
 
