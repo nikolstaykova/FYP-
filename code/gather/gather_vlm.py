@@ -115,11 +115,51 @@ def ask_kimi(model, images, text, max_tokens=16000, effort="low"):
                  "cost_usd": round((tin * pin + tout * pout) / 1e6, 6), "seconds": round(secs, 1)}, secs
 
 
+# Qwen (Alibaba Cloud Model Studio) through its Anthropic-style endpoint, for comparing open models with Claude
+# (4 Dec 2026): QWEN_API_KEY in .env; QWEN_BASE_URL in .env (the learner's token plan:
+# https://token-plan.maas.qwencloudapi.com/apps/anthropic), else the Singapore pay-as-you-go address below.
+QWEN_BASE_URL = "https://ap-southeast-1.maas.qwencloudapi.com/apps/anthropic"
+_qwen = None
+
+
+def qwen_client():
+    global _qwen
+    if _qwen is None:
+        import anthropic
+        key = _env("QWEN_API_KEY")
+        if not key:
+            raise RuntimeError("QWEN_API_KEY is not set (add it to .env)")
+        _qwen = anthropic.Anthropic(api_key=key, base_url=_env("QWEN_BASE_URL") or QWEN_BASE_URL, timeout=600, max_retries=3)
+    return _qwen
+
+
+def ask_qwen(model, images, text, max_tokens=16000):
+    """The same call as ask(), to a Qwen model that reads photos (on the token plan: qwen4-max, qwen3.8-max,
+    qwen3.8-flash, qwen3.7-plus) on the Anthropic-style API."""
+    content = []
+    for i, (b, mt) in enumerate(images, 1):
+        content += [{"type": "text", "text": f"Photo {i}:"},
+                    {"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(b).decode()}}]
+    content.append({"type": "text", "text": text})
+    t0 = time.perf_counter()
+    # thinking off: the answer in 2-4 s (4 Dec: with it on, 30 s and the tokens spent before any answer)
+    r = qwen_client().messages.create(model=model, max_tokens=min(max_tokens, 8192), thinking={"type": "disabled"},
+                                      messages=[{"role": "user", "content": content}])
+    secs = time.perf_counter() - t0
+    out = "".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text")
+    tin, tout = r.usage.input_tokens, r.usage.output_tokens
+    return out, {"model": model, "tokens_in": tin, "tokens_out": tout, "stop_reason": r.stop_reason,
+                 "cost_usd": 0, "seconds": round(secs, 1)}, secs
+
+
 def ask(model, images, text, max_tokens=16000, effort="low"):
     """images: (bytes, media type) pairs, numbered "Photo 1", "Photo 2"... in the order given.
-    Returns (answer text, usage with cost, seconds). A model named kimi-... goes to Moonshot (ask_kimi)."""
+    Returns (answer text, usage with cost, seconds). A model named kimi-... goes to Moonshot (ask_kimi), qwen-... to
+    Alibaba Cloud (ask_qwen)."""
     if str(model).startswith("kimi"):
         return ask_kimi(model, images, text, max_tokens, effort)
+    if str(model).startswith("qwen"):
+        return ask_qwen(model, images, text, max_tokens)
     content = []
     for i, (b, mt) in enumerate(images, 1):
         content += [{"type": "text", "text": f"Photo {i}:"},

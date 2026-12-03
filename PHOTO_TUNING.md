@@ -823,3 +823,23 @@ first single-photo test: kimi-k3.1-pro 39 s, kimi-k3 47 s.
 `KIMI_PRICES`, so the runs show $0).
 
 **Verdict:** not used. Slower (it always reasons first) and less right, with sure-wrong answers, on every set.
+
+## 24. Qwen against Opus (4 December)
+
+The learner's Alibaba Cloud token plan (`https://token-plan.maas.qwencloudapi.com/apps/anthropic`, Anthropic-style:
+`gather_vlm.ask` sends `qwen...` there; QWEN_API_KEY and QWEN_BASE_URL in .env). The plan has no qwen3-vl models
+("Model not exist") but newer ones that read photos: qwen4-max, qwen3.8-max, qwen3.8-flash, qwen3.7-plus (glm-5.3:
+text only). They think first by default (1,500 tokens spent, no answer, 31 s); with thinking off
+(`thinking: {"type": "disabled"}`) a one-photo question took 2-4 s. The same three labelled sets, thinking off:
+
+| Set | Opus | Kimi k3.1-pro | qwen4-max | qwen3.8-max | qwen3.8-flash |
+|---|---|---|---|---|---|
+| Wire ends, geometry first (14 tune photos) | **14/14** | 10/14 | 9/14 | 9/14 | 6/14 |
+| LED legs from two photos (10 pairs) | **10/10** | 9/10 | 7/10 | 6/10 | 3/10 |
+| Arduino pins (43 clicked photos) | **43/43** | 35/43 | 24/43 | 27/43 | 11/43 |
+| Seconds per answer, pins / wires (median) | 14 / 11 | 24 / 20 | 14 / 28 | 28 / 26 | 15 / 24 |
+
+The times were measured with nine runs at once on the plan (they queue), so they are not the one-photo 2-4 s; on
+their own, qwen3.8-max still took 26-28 s. Accuracy decides it anyway: every Qwen model is well behind Opus (and
+behind Kimi), the pins often several sockets off. Not used. The faster way stays: less for the model to read per
+check (code finding what is new since the last photo; shorter answers).
