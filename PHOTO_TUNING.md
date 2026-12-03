@@ -762,3 +762,23 @@ set before the files are written; Blink rebuilt and still verified).
   (about 11 s) although the resistor close-up was on its way, and read the bands again. When a close-up follows,
   the first look no longer reads bands.
 - Next (the learner's point: tracing one wire among many): find what is new since the last checked photo by code.
+
+## 23. Kimi against Opus (3 December)
+
+Asked: would a smaller or open model be faster? Kimi (Moonshot) through its API (`gather_vlm.ask` sends a model named
+`kimi-...` there; MOONSHOT_API_KEY in .env). The account offers kimi-k3.1-pro and kimi-k3 with images; both always
+think first (it cannot be turned off; `reasoning_effort` low used). A first test: kimi-k3.1-pro read the right pins
+(GND, 9) in 39 s, kimi-k3 the wrong ones (13, GND) in 47 s. The three labelled sets, kimi-k3.1-pro, the same method
+as the Opus runs:
+
+| Set | Opus | kimi-k3.1-pro | Seconds per answer (median), Opus / Kimi |
+|---|---|---|---|
+| Wire ends on the bare board, geometry first (the same 14 tune photos) | **14/14** | 10/14 (column 11, one off 3) | 10.9 / 20.2 |
+| The LED's legs from two photos (10 pairs) | **10/10** | 9/10 (the miss sure: 29 read 28) | — |
+| Arduino pins on the 43 clicked photos (the step check's pin rule) | **43/43** | 35/43 (7 one socket off) | 14.3 / 24.2 |
+
+Kimi is both less right and slower here: about twice as slow (it thinks first, always), with sure-wrong answers. Not
+used. Hosting a model ourselves was costed (Modal): the full Kimi (about 1 trillion parameters, 600 GB) needs 8 big
+GPUs, about $36-50 an hour; the small open Kimi-VL (16B) one GPU, about $2 an hour (`research/recognition/modal_kimi.py`,
+not started: the account needs a card for that GPU). Given the larger Kimi's results, the small one is unlikely to
+come close; the faster way is less to read per check (code doing more, shorter answers), not a different model.

@@ -63,9 +63,63 @@ def media_type(path):
     return "image/png" if p.endswith(".png") else "image/webp" if p.endswith(".webp") else "image/jpeg"
 
 
+# Kimi (Moonshot), for comparing an open model with Claude on the same checks (3 Dec 2026): an OpenAI-style API.
+# MOONSHOT_API_KEY in .env. Prices per 1M tokens (in / out): filled in when measured against the account's bill.
+MOONSHOT_URL = "https://api.moonshot.ai/v1/chat/completions"
+KIMI_PRICES = {}
+
+
+def _env(name):
+    k = os.environ.get(name)
+    if not k and (ROOT / ".env").exists():
+        for line in (ROOT / ".env").read_text().splitlines():
+            if line.startswith(name + "="):
+                k = line.split("=", 1)[1].strip().strip("\"'")
+    return k or None
+
+
+def ask_kimi(model, images, text, max_tokens=16000, effort="low"):
+    """The same call as ask(), to a Kimi model (OpenAI-style chat completions, images inline as data URLs)."""
+    import urllib.request
+    key = _env("MOONSHOT_API_KEY")
+    if not key:
+        raise RuntimeError("MOONSHOT_API_KEY is not set (add it to .env)")
+    content = []
+    for i, (b, mt) in enumerate(images, 1):
+        content += [{"type": "text", "text": f"Photo {i}:"},
+                    {"type": "image_url", "image_url": {"url": f"data:{mt};base64,{base64.b64encode(b).decode()}"}}]
+    content.append({"type": "text", "text": text})
+    # the K3 models always think first (it cannot be turned off: 3 Dec, 2000 tokens of thinking and no answer);
+    # reasoning_effort low / high / max (max by default), and room for the answer after it
+    body = {"model": model, "max_tokens": max(max_tokens, 16000), "reasoning_effort": effort if effort in ("low", "high", "max") else "low",
+            "messages": [{"role": "user", "content": content}]}
+    req = urllib.request.Request(MOONSHOT_URL, data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    for attempt in range(4):
+        try:
+            r = json.loads(urllib.request.urlopen(req, timeout=600).read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503) and attempt < 3:
+                time.sleep(2 ** attempt * 3)
+                continue
+            raise RuntimeError(f"Kimi API {e.code}: {e.read()[:300]!r}")
+    secs = time.perf_counter() - t0
+    msg = r["choices"][0]["message"]
+    out = msg.get("content") or ""
+    u = r.get("usage") or {}
+    tin, tout = u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
+    pin, pout = KIMI_PRICES.get(model, (0, 0))
+    return out, {"model": model, "tokens_in": tin, "tokens_out": tout, "stop_reason": r["choices"][0].get("finish_reason"),
+                 "cost_usd": round((tin * pin + tout * pout) / 1e6, 6), "seconds": round(secs, 1)}, secs
+
+
 def ask(model, images, text, max_tokens=16000, effort="low"):
     """images: (bytes, media type) pairs, numbered "Photo 1", "Photo 2"... in the order given.
-    Returns (answer text, usage with cost, seconds)."""
+    Returns (answer text, usage with cost, seconds). A model named kimi-... goes to Moonshot (ask_kimi)."""
+    if str(model).startswith("kimi"):
+        return ask_kimi(model, images, text, max_tokens, effort)
     content = []
     for i, (b, mt) in enumerate(images, 1):
         content += [{"type": "text", "text": f"Photo {i}:"},

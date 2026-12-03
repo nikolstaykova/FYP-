@@ -7,6 +7,8 @@ import json
 import pathlib
 import sys
 
+MODEL = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")), "claude-opus-5-5")
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "code"))
@@ -53,7 +55,7 @@ def one(v, side_only):
 
 def read(job):
     v, imgs, q = job
-    out, st, _ = ask("claude-opus-5-5", imgs, q, max_tokens=3000, effort="low")
+    out, st, _ = ask(MODEL, imgs, q, max_tokens=3000, effort="low")
     i, j = out.find("{"), out.rfind("}")
     try:
         a = json.loads(out[i:j + 1])
