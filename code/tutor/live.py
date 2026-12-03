@@ -185,7 +185,7 @@ FLOW_BUILD = """{n}. Build. The screen is the truth about which step they are on
 FLOW_BUILD_CHECK = """
    Every step that puts something on the breadboard or the Arduino is CHECKED before the next one: it cannot be
    skipped (a wrong column now means a circuit that does not work later). When they say it is done, the app hears it and
-   opens the camera itself: say ONE short sentence (hold the phone over the board; the photo takes itself), say
+   opens the camera itself: say nothing about the photo (the camera screen shows how to take it; it takes itself), say
    nothing more while the camera is open (never "looks good" or "perfect": you cannot see it), and call
    check_step (it just says the camera is already open; never read the step again then). Otherwise call check_step
    (the camera opens with an outline of the board, and of the Arduino

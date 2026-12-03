@@ -155,6 +155,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   @override
   void initState() {
     super.initState();
+    pip.holdWhile = () => _stepPending || _checkingStep; // quiet until the step's check has come back
     _life; // wake Pip when the page or app comes back to the front
     pip.addListener(_onPip);
     _load();
@@ -335,9 +336,8 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         }
       case 'check_step':
         if (_stepPending && _stage == Stage.camera) {  // already open (they said "done", or tapped): just wait
-          return {'waiting': 'NO RESULT YET. The camera is already open for this step: say at most one short sentence '
-              '(hold the phone over the board; the photo takes itself), then wait for the result. Never say whether it is '
-              'right before it comes. Do not read the step again.'};
+          return {'waiting': 'NO RESULT YET. The camera is already open for this step: say nothing (the screen shows '
+              'them what to do; the photo takes itself), and wait for the result. Do not read the step again.'};
         }
         final cur = _b?.steps[_i];
         if (cur == null || _stage != Stage.build || !_checkable(cur)) {
@@ -349,10 +349,8 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         setState(() => _stepPending = true);
         await _openCamera();
         return {
-          'waiting': 'NO PHOTO YET, so there is no result: say nothing about how the step looks. The camera is open '
-              'with an outline on it (the board, and the Arduino when this step wires to it): ask them to hold the phone '
-              'straight above so the board fills the outline; the photo is taken by itself when the board is clear '
-              '(or they tap the white button). Then wait: the result comes to you as soon as it is taken.'
+          'waiting': 'NO PHOTO YET, so there is no result: say nothing (the camera screen shows them how to take it; '
+              'the photo takes itself). Wait: the result comes to you as soon as it is taken.'
         };
       case 'tell_places':
         final places = <String, dynamic>{

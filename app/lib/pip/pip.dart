@@ -71,6 +71,10 @@ class Pip extends ChangeNotifier {
   PipState state = PipState.off;
   final List<PipLine> lines = [];
   bool muted = false;
+
+  /// While this says so, Pip's voice and captions are dropped (a step is being checked: 3 Dec, Pip kept saying
+  /// "everything is in the right place" before the check had come back, however it was told not to).
+  bool Function()? holdWhile;
   bool speakers = true; // a phone on the table, not headphones: Pip's own voice must not cut it off
   double cost = 0;
   double cap = 4.0;
@@ -468,6 +472,7 @@ class Pip extends ChangeNotifier {
       for (final p in ((sc['modelTurn'] as Map?)?['parts'] as List? ?? const [])) {
         final d = (p as Map)['inlineData'] as Map?;
         if (d?['data'] != null) {
+          if (holdWhile?.call() ?? false) continue; // a step is being checked: nothing Pip says now reaches them
           _player.push(base64Decode(d!['data'] as String));
           _modelTurn = true;
           _set(PipState.speaking);
@@ -480,7 +485,13 @@ class Pip extends ChangeNotifier {
         onHeard?.call(_open?.text ?? heard);
       }
       final said = (sc['outputTranscription'] as Map?)?['text'] as String?;
-      if (said != null && said.isNotEmpty) caption('tutor', said, append: true);
+      if (said != null && said.isNotEmpty) {
+        if (holdWhile?.call() ?? false) {
+          _log('held', said); // in the transcript only: what Pip would have said before the check's result
+        } else {
+          caption('tutor', said, append: true);
+        }
+      }
       if (sc['turnComplete'] == true || sc['interrupted'] == true) {
         if (_open != null) _log(_open!.who, _open!.text); // the turn's last line (the next one would not log it)
         _open = null;

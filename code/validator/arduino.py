@@ -93,8 +93,11 @@ def leg_name(node, port):
     its "short leg (-)", "C" being an LED's short leg): an LED's long / short leg, a wire's ends, a resistor's legs, a
     display's segment pins; anything else its pin's name."""
     t = f"{node.get('type') or ''} {node.get('label') or ''}".lower()
+    ty = str(node.get("type") or "").lower()
     p = str(port)
-    if re.search(r"segment|display|matrix|bar graph", t):
+    if "wire" in ty and p in ("a", "b"):  # a wire first: its name can say what it joins ("Segment d to pin 5")
+        return LEG[p]
+    if re.search(r"segment|display|matrix|bar graph", ty or t):
         low = p.lower()
         if low in list("abcdefg"):
             return f"segment {low} pin"
@@ -194,6 +197,9 @@ the black part, and not where the wire's colour is).
 {earlier}
 For each item below, find that leg (or wire end) in the photos and answer what is asked:
 {items}
+A wire in the step's words may be a different colour on the learner's board (any colour does the same job, and two
+wires can share a colour): find this step's wire by where it goes, the one that is new since the parts already on the
+board, and follow it from end to end; do not pick a wire just because it has the colour the step names.
 Count columns from a leg you are sure of when you cannot read the printed number. Do not guess: if you cannot see a
 leg, or cannot tell its column, say so ("sure": false, and "why": one short sentence, at most 15 words). If
 something placed earlier looks pulled out or moved, list it in "moved".{note}
@@ -627,6 +633,18 @@ def _pick(photos, orient=None):
     return order, True, "", m, geo
 
 
+def _blue_enough(img, need=0.15):
+    """Does a close-up show the Arduino: enough of its blue (or teal) board? img: (JPEG bytes, media type)."""
+    try:
+        import cv2
+        import numpy as np
+        im = cv2.imdecode(np.frombuffer(img[0], np.uint8), cv2.IMREAD_COLOR)
+        hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+        return float((cv2.inRange(hsv, (84, 45, 10), (128, 255, 235)) > 0).mean()) >= need
+    except Exception:
+        return True
+
+
 def _side_read(top, side, orient):
     """led_side.read on its own thread: {"thread", "pair"}. side: the side photos, or a function that waits for them
     (the photo from above is checked while the learner is still taking the one from the side)."""
@@ -737,6 +755,8 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
         # Haiku's tight box on the header (43/43 pins with it, 18 Nov); when it finds no Arduino, code cuts the whole
         # Arduino out by its blue board instead
         zoomed, zcost = zoom(photos[0], p)
+        if pins and zoomed.get("arduino") and not _blue_enough(zoomed["arduino"]):
+            zoomed["arduino"] = None  # Haiku's box missed the board (3 Dec: a crop of the white table): code's own
         if pins and not zoomed.get("arduino"):
             try:
                 from validator import board as _board

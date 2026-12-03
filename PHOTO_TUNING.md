@@ -728,3 +728,21 @@ set before the files are written; Blink rebuilt and still verified).
 - **"The display's short leg (-)"** meant its segment c pin: the leg names (A long leg, C short leg, a / b a wire's
   ends) were used for every part. Now by the part: an LED's legs, a wire's ends, a resistor's legs, a display's
   "segment c pin", "decimal point pin", "common pin", anything else "pin X".
+
+### 22.1 The rest of the 7-segment build (3 December)
+
+- **Pip kept saying "everything is in the right place" before the check** (six times after the instruction above):
+  telling the voice model was not enough. Now the app holds Pip's voice and captions while a step's photo is being
+  taken and checked (they go to the transcript only, as "held"); the result is told to Pip after it is back. The
+  "hold the phone over the board" line is gone (the camera screen shows how).
+- **The Arduino pin close-up was the white table**: the photo was blurry over the Arduino, the overlay could not
+  match it, and Haiku's box for the header missed the board. A close-up with too little of the board's blue is now
+  replaced by code's own cut-out of the Arduino.
+- **The ground wire (their green) was looked for as the lesson's yellow**, and a loose yellow wire was taken for it.
+  The model is told the learner's wires can be any colour and two can share one: find the step's wire by where it
+  goes (the one new since the parts already on the board) and follow it end to end.
+- **Wire ends named as display pins** ("the Segment d to pin 5's segment a pin"): the wire's name says what it joins;
+  a wire's ends are named first, by its type.
+- Tracing one wire among eight crossing ones is the hard part (the learner). Next idea: what is NEW since the last
+  checked photo, found by code: both photos straightened (the board by its holes, the Arduino by its overlay), the
+  hole or pin opening that changed is the new wire's end.
