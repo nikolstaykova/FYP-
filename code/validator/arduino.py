@@ -88,10 +88,34 @@ def place_of(end, nodes, card):
     return "part", f"{inst}:{port}"
 
 
+def leg_name(node, port):
+    """A leg, end or pin the way a person says it, by what the part is (3 Dec: the display's segment c pin was called
+    its "short leg (-)", "C" being an LED's short leg): an LED's long / short leg, a wire's ends, a resistor's legs, a
+    display's segment pins; anything else its pin's name."""
+    t = f"{node.get('type') or ''} {node.get('label') or ''}".lower()
+    p = str(port)
+    if re.search(r"segment|display|matrix|bar graph", t):
+        low = p.lower()
+        if low in list("abcdefg"):
+            return f"segment {low} pin"
+        if low in ("dp", "dot"):
+            return "decimal point pin"
+        if low.startswith("com"):
+            return "common pin"
+        return f"pin {p}"
+    if "wire" in t and p in ("a", "b"):
+        return LEG[p]
+    if re.search(r"\bled\b|^led|led-", t) and p in ("A", "C"):
+        return LEG[p]
+    if "resistor" in t and p in ("1", "2"):
+        return LEG[p]
+    return LEG.get(p, f"pin {p}") if p in ("1", "2") else f"pin {p}" if p not in LEG else LEG[p]
+
+
 def _who(nodes, inst, port):
     n = nodes.get(inst) or {}
     label = re.sub(r"\s*\(.*?\)", "", n.get("label") or inst).strip()
-    return f"the {label}'s {LEG.get(port, port)}"
+    return f"the {label}'s {leg_name(n, port)}"
 
 
 def say_place(kind, p):

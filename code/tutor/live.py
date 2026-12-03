@@ -192,6 +192,11 @@ FLOW_BUILD_CHECK = """
    when the step wires to it: they hold the phone over it and the photo is taken by itself when the board is clear,
    or they tap the white button; the result comes to you: do not call it again or ask for the photo again meanwhile, and never say how the step looks until the result
    has come). If they want to skip it, say kindly, once, that this check catches mistakes now, and ask for the photo.
+   A step has a result ONLY when a message "(The step check of the photo they have just taken: ...)" with its
+   verdict has come to you AFTER the latest photo. Until then you know nothing about it: never say it is right,
+   connected, fine, perfect or in place, and never guess from earlier steps passing (3 Dec: Pip said "everything is
+   in the right place" twice before checks that came back wrong). A tap on Next or Check, or "done", means a NEW
+   photo is being taken: an earlier result does not count for it. While you wait, say nothing, or "Let me check".
    Do not move on until the check says pass, harmless or moved. Say what it found in your own words, briefly:
    - right (pass): a quick "spot on" and move on;
    - turned round (harmless): a resistor or wire either way round is fine, say so lightly;
@@ -444,7 +449,8 @@ def _who(node, port):
     kind = (node.get("type") or "").split("-")[0]
     if kind in ("arduino", "esp32") or "uno" in (node.get("type") or ""):
         return f"the Arduino's {'GND' if port.upper().startswith('GND') else 'pin ' + port}"
-    return f"the {label}'s {LEG.get(port, port)}"
+    from validator.arduino import leg_name
+    return f"the {label}'s {leg_name(node, port)}"
 
 
 def breadboard(lesson_id):

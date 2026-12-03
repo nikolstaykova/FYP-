@@ -335,8 +335,9 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         }
       case 'check_step':
         if (_stepPending && _stage == Stage.camera) {  // already open (they said "done", or tapped): just wait
-          return {'waiting': 'The camera is already open for this step: say at most one short sentence (hold the phone '
-              'over the board; the photo takes itself), then wait for the result. Do not read the step again.'};
+          return {'waiting': 'NO RESULT YET. The camera is already open for this step: say at most one short sentence '
+              '(hold the phone over the board; the photo takes itself), then wait for the result. Never say whether it is '
+              'right before it comes. Do not read the step again.'};
         }
         final cur = _b?.steps[_i];
         if (cur == null || _stage != Stage.build || !_checkable(cur)) {
@@ -1536,7 +1537,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
             onCheck: () {
               setState(() => _stepPending = true);
               _openCamera();
-              _tell('(The learner tapped Check my step on step $n: they take a photo of the board; the result comes to you.)');
+              _tell('(The learner tapped Check my step on step $n: they take a NEW photo of the board now. NO RESULT YET: do not say whether it is right; the result comes to you.)');
             },
           ),
         ],
@@ -1604,8 +1605,8 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
               if (_checkable(st) && !_passed.contains(n)) {  // the check comes first: it cannot be skipped
                 setState(() => _stepPending = true);
                 _openCamera();
-                _tell('(The learner tapped Next on step $n, which has not been checked yet: they are taking the photo '
-                    'of the board now; the result comes to you.)');
+                _tell('(The learner tapped Next on step $n, which has not been checked yet: they are taking a NEW photo '
+                    'of the board now. NO RESULT YET: do not say whether it is right; the result comes to you.)');
                 return;
               }
               _done.add(n);

@@ -721,3 +721,10 @@ set before the files are written; Blink rebuilt and still verified).
   changed to match (not done).
 - **The resistor's leg read as column 26 for sure, said to be in 27.** The leg was bent diagonally into the hole
   (between 26 and 27 from above); a bent leg should come out unsure and be asked. Open.
+- **Pip said "everything is in the right place" before the check had come back** (twice on step 5; both checks
+  came back wrong), after several steps had passed in a row. Pip is now told a step has a result only when the check's
+  message arrives after the latest photo, never to guess from earlier passes, and that a tap on Next or Check means a
+  new photo; the app's messages for a new photo now say "NO RESULT YET".
+- **"The display's short leg (-)"** meant its segment c pin: the leg names (A long leg, C short leg, a / b a wire's
+  ends) were used for every part. Now by the part: an LED's legs, a wire's ends, a resistor's legs, a display's
+  "segment c pin", "decimal point pin", "common pin", anything else "pin X".
