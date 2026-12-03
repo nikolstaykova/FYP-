@@ -782,3 +782,44 @@ used. Hosting a model ourselves was costed (Modal): the full Kimi (about 1 trill
 GPUs, about $36-50 an hour; the small open Kimi-VL (16B) one GPU, about $2 an hour (`research/recognition/modal_kimi.py`,
 not started: the account needs a card for that GPU). Given the larger Kimi's results, the small one is unlikely to
 come close; the faster way is less to read per check (code doing more, shorter answers), not a different model.
+
+### 23.1 Kimi in detail (kimi-k3.1-pro, 3 December 2026)
+
+**Set-up.** Moonshot's API (`https://api.moonshot.ai/v1`, OpenAI-style chat completions, photos inline as base64
+data URLs). `gather_vlm.ask` sends any model named `kimi-...` there (`ask_kimi`), so every existing test runs with
+`--model kimi-k3.1-pro`. The K3 models always reason before answering; `reasoning_effort` low (the default is max:
+with 2,000 output tokens the first test spent them all on reasoning and returned an empty answer after 64-84 s).
+Output tokens allowed: at least 16,000.
+
+**Re-run:**
+```
+python research/recognition/wire_board_eval.py --geometry-first --model kimi-k3.1-pro
+python research/recognition/led_pair_model.py --model=kimi-k3.1-pro
+python research/recognition/arduino_pin_eval2.py --rule new --model kimi-k3.1-pro
+```
+Runs: `runs/wires_board/20261203-221440-geofirst-k3.1`, `runs/arduino_pins2/20261203-221440-new-k3.1` (Opus:
+`runs/wires_board/20261117-224550-geofirst-opus`, `runs/arduino_pins2/20261118-000205-new-opus`).
+
+**Wire ends (geometry first; the model only where code is not sure), 14 tune photos:** Kimi 10/14 right with the
+half (11/14 the column), Opus 14/14. Misses:
+- IMG_2640: column 45 top read 46 by code's geometry (sure), not by Kimi (code has changed since the Opus run of 17 Nov;
+  to look into separately)
+- IMG_2641: column 7 top read 6 bottom (and 46 bottom): the wrong half and one off
+- IMG_2646: column 60 top read 0 top / 60 bottom: the wrong end of the board
+- IMG_2656: column 4 bottom read 5 bottom: one off
+
+**The LED's legs from the photo from above and the one from the side, 10 pairs:** Kimi 9/10, Opus 10/10. Miss:
+IMG_2909+IMG_2910, legs in 29 and 33 read 28 and 33, marked sure (it would not have been asked).
+
+**Arduino pins, 43 clicked photos (the step check's pin rule, header close-up):** Kimi 35/43, Opus 43/43. Misses
+(wanted -> read): IMG_2707 GND -> AREF, IMG_2725 6 -> 2, IMG_2726 5 -> 4, IMG_2727 5 -> 7, IMG_2734 2 -> 1,
+IMG_2735 2 -> 1, IMG_2736 1 -> 0, IMG_2737 1 -> 0. Seven of the eight are one or two sockets off, mostly towards 0
+(the end of the header), the parallax error the pin rule is there to correct.
+
+**Speed (seconds per answer, median):** wire ends 20.2 (Opus 10.9), Arduino pins 24.2, mean 27.3 (Opus 14.3). The
+first single-photo test: 39 s (kimi-k3) and 47 s (kimi-k3.1-pro... order as run: k3.1-pro 39 s, k3 47 s).
+
+**Cost:** well under $1 for all three sets (the account's balance is the measure; prices are not yet in
+`KIMI_PRICES`, so the runs show $0).
+
+**Verdict:** not used. Slower (it always reasons first) and less right, with sure-wrong answers, on every set.
