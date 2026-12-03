@@ -817,7 +817,7 @@ IMG_2735 2 -> 1, IMG_2736 1 -> 0, IMG_2737 1 -> 0. Seven of the eight are one or
 (the end of the header), the parallax error the pin rule is there to correct.
 
 **Speed (seconds per answer, median):** wire ends 20.2 (Opus 10.9), Arduino pins 24.2, mean 27.3 (Opus 14.3). The
-first single-photo test: 39 s (kimi-k3) and 47 s (kimi-k3.1-pro... order as run: k3.1-pro 39 s, k3 47 s).
+first single-photo test: kimi-k3.1-pro 39 s, kimi-k3 47 s.
 
 **Cost:** well under $1 for all three sets (the account's balance is the measure; prices are not yet in
 `KIMI_PRICES`, so the runs show $0).
