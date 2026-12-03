@@ -700,3 +700,24 @@ it was 220). Two faults after that:
   for its value, the question now says so: "I can see a resistor, but it won't do here: (why)".
 Also: rebuilding a lesson kept its "verified" mark only in the catalogue row, not in the record (fixed, the mark is
 set before the files are written; Blink rebuilt and still verified).
+
+## 22. The 7-segment build (3 December run)
+
+- **Top-half steps gave the bottom half's numbers.** On the learner's board the bottom half counts the other way, so
+  the display sat in 31-35 on the top half and 29-25 on the bottom. The step check sent "their columns" as numbers
+  only (10 -> 29), so the top half's steps said "column 29 on the top half" (it was 31) and Pip guessed others (30,
+  31: wrong). Now each column carries its half ("10t" -> "31t", "10b" -> "29b"); the app reads "on the top / bottom
+  half" in each sentence to pick the right one, and fills in a half's other columns from that half's own.
+  Replayed: step 4 "column 29 on the bottom half ... column 31 on the top half", step 6 "column 34 on the top half".
+- **"At position 12 on the blue rail".** A rail has no numbered places. The lesson writer is now told so (say the
+  rail's colour and edge, any hole along it), and a code check sends such words back (W6). Also: every column is
+  said with its half, and a part with many pins names each pin by where it is on it ("the display's second top pin
+  from the right, segment a, in column 14 on the top half"). The lesson was rewritten (13 cents): one wire a step,
+  each pin named, the decimal point at the bottom right so the display goes in the right way round.
+- **The display step asked for the LED side photo.** That photo is for a two-leg LED (its body hides a leg); a
+  display's name has "LED" in it. Now only a part with two LED legs, not a display, bar or matrix.
+- **Wires swapped between Arduino pins were refused.** Right for this lesson: each wire decides which bar lights, and
+  the sketch's pin list is fixed (pin 1 is also the USB upload). Accepting a swap would need the sketch's pin list
+  changed to match (not done).
+- **The resistor's leg read as column 26 for sure, said to be in 27.** The leg was bent diagonally into the hole
+  (between 26 and 27 from above); a bent leg should come out unsure and be asked. Open.

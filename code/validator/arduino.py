@@ -28,6 +28,7 @@ Run  ./pinpoint validator.arduino plan blink 2
      ./pinpoint validator.arduino check blink 2 photo.jpg [photo2.jpg]
      ./pinpoint validator.arduino note blink 2 "The LED is small: look closely at which leg is longer."
 """
+import collections
 import json
 import pathlib
 import re
@@ -322,8 +323,11 @@ def shots(lesson_id, step):
     p = plan(lesson_id, step)
     kinds = {x["kind"] for x in p["legs"]}
     out = (["board"] if kinds - {"pin"} else []) + (["arduino"] if "pin" in kinds else [])
-    # an LED going into the board: its body hides a leg from above, so a second photo, low from the side
-    if any(x["kind"] == "strip" and "led" in (x["part"] + " " + x["who"]).lower() for x in p["legs"]):
+    # an LED going into the board: its body hides a leg from above, so a second photo, low from the side (a plain
+    # two-leg LED only: a 7-segment display or an LED bar has many pins, which the side photo's reader does not do)
+    led_legs = collections.Counter(x["part"] for x in p["legs"] if x["kind"] == "strip" and "led" in (x["part"] + " " + x["who"]).lower()
+                                   and not re.search(r"segment|display|matrix|bar", x["part"].lower()))
+    if any(n == 2 for n in led_legs.values()):
         out.append("side")
     return {"step": p["step"], "n": p["n"], "shots": out if p["legs"] else []}
 
@@ -495,10 +499,12 @@ def judge(plan_, readings, state=None):
                "moved" if "moved" in st else "harmless" if swapped else "pass")
     changed = {k: v for k, v in where.items() if where0.get(k) != v and k != v}
     columns = {}
-    for k, v in where.items():  # for the screen: the lesson's column numbers -> theirs (same half)
-        a, b = re.match(r"(\d+)[tb]$", k), re.match(r"(\d+)[tb]$", v)
+    for k, v in where.items():  # for the screen: the lesson's column -> theirs, per half ("10t": "31t")
+        # (3 Dec: one number for both halves mixed them up: on the learner's board the bottom half counts the other
+        # way, so the display sat in 31-35 on top and 29-25 below, and the top half's steps showed the bottom numbers)
+        a, b = re.match(r"(\d+)([tb])$", k), re.match(r"(\d+)([tb])$", v)
         if a and b and a.group(1) != b.group(1):
-            columns[a.group(1)] = b.group(1)
+            columns[a.group(1) + a.group(2)] = b.group(1) + b.group(2)
     return {"verdict": verdict, "legs": results, "turned_round": swapped, "reversed": reversed_,
             "changed": {k: v for k, v in changed.items()}, "columns": columns, "state": {"where": where}}
 

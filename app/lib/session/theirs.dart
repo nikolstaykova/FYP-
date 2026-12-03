@@ -58,9 +58,15 @@ List<Edit> theirEdits(String text, Map<String, String> cols, Map<String, String>
     final re = RegExp(r'\b(columns?)(\s+)(\d+(?:\s*(?:,|and|or|to)\s*\d+)*)', caseSensitive: false);
     for (final m in re.allMatches(text)) {
       final from = m.start + m[1]!.length + m[2]!.length;
+      // which half: "... column 10 on the bottom half": the board's halves can be numbered differently (3 Dec: the
+      // learner's bottom half counts the other way), so a column is looked up with its half when the step says it
+      final rest = text.substring(m.end);
+      final stop = rest.indexOf(RegExp(r'[.;]|\bcolumns?\b|\bthen\b', caseSensitive: false));
+      final near = (stop < 0 ? rest : rest.substring(0, stop)).toLowerCase();
+      final half = near.contains('top') ? 't' : near.contains('bottom') ? 'b' : '';
       for (final d in RegExp(r'\d+').allMatches(m[3]!)) {
-        final mine = cols[d[0]];
-        if (mine != null) edits.add(Edit(from + d.start, from + d.end, mine));
+        final mine = (half.isEmpty ? null : cols['${d[0]}$half']) ?? cols[d[0]];
+        if (mine != null) edits.add(Edit(from + d.start, from + d.end, mine.replaceAll(RegExp(r'[tb]$'), '')));
       }
     }
   }
@@ -120,29 +126,36 @@ Map<String, String> ledSwaps(List<String> lessonColours, Map<String, dynamic> re
   return {for (final c in want) '$c led': '${seen.first} LED'};
 }
 
-/// Their columns ([cols]: lesson → theirs, from the checks and use_column), with every other column filled in the same
-/// way when the known ones all fit one shift, either way round (theirs = a + s × (lesson − b), s = 1 or −1): the
-/// lesson's other parts then go beside theirs as in the lesson. Fewer than two, or no single shift: as given.
+/// Their columns ([cols]: lesson → theirs, from the checks ("10t": "31t", per half) and use_column ("10": "31")),
+/// with every other column of a half filled in the same way when that half's known ones all fit one shift, either way
+/// round (theirs = a + s × (lesson − b), s = 1 or −1): the lesson's other parts then go beside theirs as in the
+/// lesson. Each half on its own (a board's halves can count opposite ways). Fewer than two, or no single shift: as given.
 Map<String, String> theirColumns(Map<String, String> cols, {int last = 63}) {
-  final pairs = [
-    for (final e in cols.entries)
-      if (int.tryParse(e.key) != null && int.tryParse(e.value) != null) (int.parse(e.key), int.parse(e.value))
-  ];
-  if (pairs.length < 2) return cols;
-  final (l0, t0) = pairs.first;
-  int? s;
-  for (final (l, t) in pairs.skip(1)) {
-    if (l == l0) continue;
-    final k = (t - t0) / (l - l0);
-    if (k != 1 && k != -1) return cols;
-    if (s != null && s != k) return cols;
-    s = k.toInt();
-  }
-  if (s == null) return cols;
   final out = <String, String>{};
-  for (var c = 0; c <= last; c++) {
-    final t = t0 + s * (c - l0);
-    if (t >= 0 && t <= last) out['$c'] = '$t';
+  for (final half in const ['', 't', 'b']) {
+    final pairs = [
+      for (final e in cols.entries)
+        if (RegExp('^\\d+$half\$').hasMatch(e.key) && RegExp(r'^\d+[tb]?$').hasMatch(e.value))
+          (int.parse(e.key.replaceAll(RegExp(r'[tb]$'), '')), int.parse(e.value.replaceAll(RegExp(r'[tb]$'), '')))
+    ];
+    if (pairs.length < 2) continue;
+    final (l0, t0) = pairs.first;
+    int? s;
+    var ok = true;
+    for (final (l, t) in pairs.skip(1)) {
+      if (l == l0) continue;
+      final k = (t - t0) / (l - l0);
+      if ((k != 1 && k != -1) || (s != null && s != k)) {
+        ok = false;
+        break;
+      }
+      s = k.toInt();
+    }
+    if (!ok || s == null) continue;
+    for (var c = 0; c <= last; c++) {
+      final t = t0 + s * (c - l0);
+      if (t >= 0 && t <= last) out['$c$half'] = '$t$half';
+    }
   }
   return {...out, ...cols};
 }

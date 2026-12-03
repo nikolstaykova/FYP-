@@ -26,7 +26,7 @@ Where        python -m graph.lessons electronics <link>, then python -m graph.le
   checks   W1 every suggested step used exactly once (at most three a step), every step has its words; O1 nothing
            is wired before the parts it connects are in; W2 no internal ids in the words; W3 polarised parts say which
            leg is which; W4 connections are said as columns, never rows; W5 a circuit with no breadboard never has
-           its words say one (parts twisted onto each other and onto the wires' ends). Code facts are reported, not repaired: C1 the
+           its words say one (parts twisted onto each other and onto the wires' ends); W6 no numbered place on a rail. Code facts are reported, not repaired: C1 the
            steps' nets are exactly the graph's nets, C2 every part is placed before it is wired, C3 every pin the
            sketch reads is wired (C4 a note for pins it only drives)
 """
@@ -101,7 +101,13 @@ Each lesson step has three texts, covering everything it does:
   where: "Put the LED's long leg in column 14 on the top half, in the same column as the resistor's other leg, and its
   short leg in column 15." Name legs by what a beginner can see (long / short leg, middle leg, "either leg"), never by
   internal names ("group 1", "anode" alone, "contact pair"). Say breadboard places as numbered columns and the middle
-  gap; never say "row" for a connection. Say the wire's colour.
+  gap; never say "row" for a connection. Say the wire's colour. Every time you name a column, say its half ("column
+  10 on the top half"): the two halves of some boards are numbered differently.
+  A rail has no numbered places: say which rail by its colour and edge ("the blue (-) rail along the bottom edge")
+  and that any hole along it works; never give a rail a column, position or number.
+  A part with many pins (a 7-segment display, a chip): name each pin by where it is on the part as the learner sees
+  it, and what it does, as well as its column ("the display's top-left pin, segment g, in column 10 on the top
+  half"), so the learner can tell which pin is meant.
 - goal (advanced mode, shown INSTEAD of the clip): only what to achieve: "Connect the LED's long leg to the free end
   of the resistor."
 - hints: two short hints: what to look for, and the usual mistake ("Any hole in that column works: the five holes are
@@ -575,6 +581,10 @@ class CircuitLessons(Recipe):
                                      f"where (long / short leg, + / −)"))
             if re.search(r"\bsame row\b|\brow (is|are) (joined|connected)", text, re.I):
                 issues.append(("W4", f"lesson step {n}: connections are columns, not rows; say the column"))
+            if re.search(r"\brail\b[^.]*\b(at |in )?(position|hole|column|spot)\s+\d+|\b(position|hole)\s+\d+[^.]*\brail\b",
+                         text, re.I):  # 3 Dec: "the bottom minus rail at position 12" (a rail has no numbers)
+                issues.append(("W6", f"lesson step {n}: a rail has no numbered places; say which rail (colour, edge) "
+                                     f"and that any hole along it works"))
             if not has_breadboard and re.search(r"\bbreadboard\b|\b(column|row|rail)s?\b", text, re.I):
                 issues.append(("W5", f"lesson step {n}: this circuit has no breadboard (its parts are joined to each "
                                      f"other and to the wires' ends directly); say how the legs and wire ends are "

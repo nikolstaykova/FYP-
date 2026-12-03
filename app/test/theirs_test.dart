@@ -60,4 +60,19 @@ void main() {
     expect(theirColumns({'10': '29'}), {'10': '29'});
     expect(theirColumns({'10': '29', '14': '40'}), {'10': '29', '14': '40'});
   });
+
+  test('each half keeps its own columns (3 Dec: the bottom half counts the other way)', () {
+    // the display: top half 10..14 -> 31..35, bottom half 10..14 -> 29..25 (two checked each)
+    final c = theirColumns({'10t': '31t', '11t': '32t', '10b': '29b', '11b': '28b'});
+    expect(c['13t'], '34t');
+    expect(c['14t'], '35t');
+    expect(c['12b'], '27b');
+    const step4 = 'Put one jumper wire in column 10 on the bottom half and the other end in Arduino pin 4. '
+        'Then put another jumper wire in column 10 on the top half and the other end in Arduino pin 2.';
+    expect(applyEdits(step4, theirEdits(step4, c, {})),
+        'Put one jumper wire in column 29 on the bottom half and the other end in Arduino pin 4. '
+        'Then put another jumper wire in column 31 on the top half and the other end in Arduino pin 2.');
+    const step6 = 'Put a jumper wire in column 13 on the top half and the other end in Arduino pin 8.';
+    expect(applyEdits(step6, theirEdits(step6, c, {})), 'Put a jumper wire in column 34 on the top half and the other end in Arduino pin 8.');
+  });
 }

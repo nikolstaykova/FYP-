@@ -21,7 +21,7 @@ def test_another_free_column_is_accepted_and_kept():
     p = A.plan("blink", STEP_LED)
     res = A.judge(p, {"L1": leg("L1", same=True), "L2": leg("L2", column=16, half="top")}, AS_LESSON)
     assert res["verdict"] == "moved"
-    assert res["state"]["where"]["15t"] == "16t" and res["columns"] == {"15": "16"}
+    assert res["state"]["where"]["15t"] == "16t" and res["columns"] == {"15t": "16t"}
     # the next step asks about their column: the ground wire must share the LED's short leg, now in 16
     nxt = A.plan("blink", 5)
     assert "column 16 (top half)" in A.prompt(nxt, res["state"])
@@ -30,7 +30,7 @@ def test_another_free_column_is_accepted_and_kept():
 def test_the_whole_resistor_somewhere_else():
     p = A.plan("blink", STEP_RESISTOR)
     res = A.judge(p, {"L1": leg("L1", column=3, half="top"), "L2": leg("L2", column=7, half="top")}, {})
-    assert res["verdict"] == "moved" and res["columns"] == {"10": "3", "14": "7"}
+    assert res["verdict"] == "moved" and res["columns"] == {"10t": "3t", "14t": "7t"}
     led = A.plan("blink", STEP_LED)  # the LED's long leg must now go in their 7
     assert "column 7 (top half)" in A.prompt(led, res["state"])
 
