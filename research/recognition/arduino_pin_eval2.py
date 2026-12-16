@@ -7,6 +7,7 @@ question (--rule none) or the step check's rule for pins (--rule new: arduino.PI
     python research/recognition/arduino_pin_eval2.py --rule none
     python research/recognition/arduino_pin_eval2.py --rule new [--model claude-haiku-5-5]
 """
+import re as _re
 import argparse
 import concurrent.futures as cf
 import json
@@ -27,6 +28,13 @@ Find every jumper wire plugged into the Arduino's header (not the breadboard) an
 Answer ONLY with JSON: {{"wires": [{{"colour": "", "pin": "", "why": ""}}]}} ("pin": the label as printed; "why": at
 most 12 words)."""
 
+
+
+def _slug(model):
+    """The model's name for a run folder: short, no slash, different for every model (4 Dec: two "-max" Qwen
+    models started in the same second and shared a folder)."""
+    m = model.split("/")[-1].replace("claude-", "")
+    return _re.sub(r"[^a-z0-9.]+", "-", m.lower()).strip("-")
 
 def norm(p):
     p = str(p or "").upper().replace("PIN", "").replace("~", "").replace("D", "", 1 if str(p).upper().startswith("D") else 0).strip()
@@ -62,7 +70,7 @@ def main():
     ap.add_argument("--model", default="claude-opus-5-5")
     a = ap.parse_args()
     labels = {k: v for k, v in json.loads((DIR / "labels.json").read_text()).items() if not v.get("skip")}
-    out = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.rule}-{a.model.split('-')[1]}"
+    out = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.rule}-{_slug(a.model)}"
     out.mkdir(parents=True)
     with cf.ThreadPoolExecutor(6) as ex:
         rows = list(ex.map(lambda kv: one(*kv, a.model, a.rule), sorted(labels.items())))

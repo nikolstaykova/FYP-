@@ -12,6 +12,7 @@ tuned here carries over.
     python research/recognition/wire_board_eval.py --set test
     python research/recognition/wire_board_eval.py --model claude-haiku-5-5
 """
+import re as _re
 import argparse
 import concurrent.futures as cf
 import hashlib
@@ -37,6 +38,13 @@ two halves are numbered from opposite ends), and the row letter. Count holes fro
 Answer ONLY with JSON: {{"ends": [{{"colour": "", "half": "top", "column": 0, "row": "", "sure": true, "why": ""}}]}}
 ("why": at most 12 words, how you counted.)"""
 
+
+
+def _slug(model):
+    """The model's name for a run folder: short, no slash, different for every model (4 Dec: two "-max" Qwen
+    models started in the same second and shared a folder)."""
+    m = model.split("/")[-1].replace("claude-", "")
+    return _re.sub(r"[^a-z0-9.]+", "-", m.lower()).strip("-")
 
 def split(name):
     return "test" if int(hashlib.md5(name.encode()).hexdigest(), 16) % 10 < 3 else "tune"
@@ -267,7 +275,7 @@ def main():
     labels = json.loads(LABELS.read_text())
     todo = [(n, l) for n, l in sorted(labels.items()) if not l.get("skip") and truth(l)
             and (a.set == "all" or split(n) == a.set)][:a.limit]
-    out_dir = RUNS / (time.strftime("%Y%m%d-%H%M%S") + ("-pin" if a.pin_rule and not (a.hybrid or a.raw or a.combo) else "") + ("-raw" if a.raw else ("-hybrid-pin" if a.pin_rule else "-hybrid") if a.hybrid else "-combo" if a.combo else "-geofirst" if a.geometry_first else "") + "-" + a.model.split("-")[1])
+    out_dir = RUNS / (time.strftime("%Y%m%d-%H%M%S") + ("-pin" if a.pin_rule and not (a.hybrid or a.raw or a.combo) else "") + ("-raw" if a.raw else ("-hybrid-pin" if a.pin_rule else "-hybrid") if a.hybrid else "-combo" if a.combo else "-geofirst" if a.geometry_first else "") + "-" + _slug(a.model))
     out_dir.mkdir(parents=True)
     print(f"{len(todo)} photos ({a.set}, {a.model}) → {out_dir}")
     with cf.ThreadPoolExecutor(a.workers) as ex:

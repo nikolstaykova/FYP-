@@ -152,12 +152,54 @@ def ask_qwen(model, images, text, max_tokens=16000):
                  "cost_usd": 0, "seconds": round(secs, 1)}, secs
 
 
+# Open models through OpenRouter (one account for many: Qwen3-VL, GLM-4.6V, Gemma, Nemotron...), for comparing
+# with Claude (16 Dec 2026): OPENROUTER_API_KEY in .env; a model named "<maker>/<model>" goes there.
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+def ask_openrouter(model, images, text, max_tokens=16000):
+    """The same call as ask(), to an open model on OpenRouter (OpenAI-style, photos inline as data URLs)."""
+    import urllib.request
+    key = _env("OPENROUTER_API_KEY")
+    if not key:
+        raise RuntimeError("OPENROUTER_API_KEY is not set (add it to .env)")
+    content = []
+    for i, (b, mt) in enumerate(images, 1):
+        content += [{"type": "text", "text": f"Photo {i}:"},
+                    {"type": "image_url", "image_url": {"url": f"data:{mt};base64,{base64.b64encode(b).decode()}"}}]
+    content.append({"type": "text", "text": text})
+    body = {"model": model, "max_tokens": min(max_tokens, 8000), "messages": [{"role": "user", "content": content}],
+            "reasoning": {"effort": "low", "exclude": True}}  # a thinking model thinks little (Kimi and Qwen: 4 Dec)
+    req = urllib.request.Request(OPENROUTER_URL, data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    for attempt in range(4):
+        try:
+            r = json.loads(urllib.request.urlopen(req, timeout=600).read())
+            if "choices" not in r:
+                raise RuntimeError(f"OpenRouter: {str(r)[:300]}")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503) and attempt < 3:
+                time.sleep(2 ** attempt * 3)
+                continue
+            raise RuntimeError(f"OpenRouter {e.code}: {e.read()[:300]!r}")
+    secs = time.perf_counter() - t0
+    out = r["choices"][0]["message"].get("content") or ""
+    u = r.get("usage") or {}
+    return out, {"model": model, "tokens_in": u.get("prompt_tokens", 0), "tokens_out": u.get("completion_tokens", 0),
+                 "stop_reason": r["choices"][0].get("finish_reason"), "cost_usd": round(float(u.get("cost") or 0), 6),
+                 "seconds": round(secs, 1)}, secs
+
+
 def ask(model, images, text, max_tokens=16000, effort="low"):
     """images: (bytes, media type) pairs, numbered "Photo 1", "Photo 2"... in the order given.
     Returns (answer text, usage with cost, seconds). A model named kimi-... goes to Moonshot (ask_kimi), qwen-... to
     Alibaba Cloud (ask_qwen)."""
     if str(model).startswith("kimi"):
         return ask_kimi(model, images, text, max_tokens, effort)
+    if "/" in str(model):  # "<maker>/<model>": an open model on OpenRouter
+        return ask_openrouter(model, images, text, max_tokens)
     if str(model).startswith("qwen"):
         return ask_qwen(model, images, text, max_tokens)
     content = []
