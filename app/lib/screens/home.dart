@@ -47,11 +47,13 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(slivers: [
+          // on a computer the page is a centred column, not stretched across the screen
+          SliverToBoxAdapter(child: SizedBox(height: MediaQuery.sizeOf(context).width > 700 ? 24 : 0)),
           SliverToBoxAdapter(
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+                padding: EdgeInsets.fromLTRB(_side(context) + 4, 12, _side(context) - 8, 8),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -77,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 return SliverFillRemaining(hasScrollBody: false, child: _Problem(error: '${snap.error}', retry: _refresh));
               }
               if (!snap.hasData) return const _Loading();
-              final all = snap.data!;
+              final all = [for (final l in snap.data!) if (l.verified) l]; // only lessons a person built and checked
               return FutureBuilder<_Where>(
                 future: _where,
                 builder: (context, w) {
@@ -88,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'LEGO': [for (final l in all) if (l.isLego) l],
                   };
                   return SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                    padding: EdgeInsets.fromLTRB(_side(context), 8, _side(context), 40),
                     sliver: SliverList.list(children: [
                       if (cont != null)
                         _ContinueCard(
@@ -110,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: EdgeInsets.zero,
                             // two tiles a row on a phone, more on a wider screen
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: (MediaQuery.sizeOf(context).width / 200).floor().clamp(2, 6),
+                                crossAxisCount: ((MediaQuery.sizeOf(context).width - 2 * _side(context)) / 210).floor().clamp(2, 4),
                                 mainAxisExtent: 118, crossAxisSpacing: 12, mainAxisSpacing: 12),
                             itemCount: g.value.length,
                             itemBuilder: (_, i) => _LessonTile(
@@ -130,6 +132,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// The side margin: 16 on a phone; on a wider screen enough to keep the page a centred column at most 880 wide.
+double _side(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  return w <= 912 ? 16 : (w - 880) / 2;
 }
 
 /// Where the learner is: the lesson to continue, each lesson's step, the finished ones (kept on the phone).

@@ -995,10 +995,20 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
                   opacity: a,
                   child: SlideTransition(position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a), child: w),
                 ),
-                child: KeyedSubtree(key: ValueKey(_stage), child: _body(c)),
+                // on a computer the lesson is a centred column (the live camera still fills the screen)
+                child: KeyedSubtree(
+                  key: ValueKey(_stage),
+                  child: full
+                      ? _body(c)
+                      : Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _body(c)),
+                        ),
+                ),
               ),
             ),
-            if (!full && _stage != Stage.build) PipBar(pip: pip, onStart: _startPip),
+            if (!full && _stage != Stage.build)
+              Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: PipBar(pip: pip, onStart: _startPip))),
           ]),
           Align(
             alignment: Alignment.topCenter,
