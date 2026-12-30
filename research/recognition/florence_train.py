@@ -47,6 +47,26 @@ def _hole_x(col_row, column, near_x):
     return (best[0] + best[-1]) / 2
 
 
+def hole_centres(col_row):
+    """The pixel x of every hole column's middle on one half (each run of pixels with one column number)."""
+    out, start = [], 0
+    for x in range(1, len(col_row) + 1):
+        if x == len(col_row) or col_row[x] != col_row[start]:
+            out.append((start + x - 1) / 2)
+            start = x
+    return out
+
+
+def snap(px, centres, unit):
+    """Code's count after the model points: the nearest hole, and how sure (1 = on the hole's middle, 0 = exactly
+    between two holes)."""
+    c = min(centres, key=lambda v: abs(v - px))
+    return c, max(0.0, 1 - 2 * abs(px - c) / unit)
+
+
+SURE = 0.5  # sure when the point is within a quarter of a hole's spacing of a hole's middle
+
+
 def samples():
     """(image path, target point, unit size in pixels, kind, name, truth) for every labelled end."""
     out = []
@@ -207,7 +227,9 @@ def test():
                 bx = r["bboxes"][0]
                 px, py = int(x0) + (bx[0] + bx[2]) / 2, int(y0) + (bx[1] + bx[3]) / 2
                 if kind == "wire":
-                    reads.append((px, py))  # scored by the hole pointed at (code's numbering can be 10 off)
+                    h = m["half"][max(0, min(len(m["half"]) - 1, int(py)))]
+                    sx, sure = snap(px, hole_centres(m["col"][h or 0]), unit)
+                    reads.append((sx, py, sure))  # scored by the hole pointed at (code's numbering can be 10 off)
                 else:
                     names = [(k, v) for k, vs in m["pins"].items() for v in vs]
                     reads.append(min(names, key=lambda kv: math.dist(kv[1], (px, py)))[0])
@@ -217,11 +239,14 @@ def test():
                 res[kind][1] += 1
                 if kind == "wire":
                     tx, ty = targets.get(truth, (None, None))
-                    ok = tx is not None and any(abs(px - tx) < 0.5 * unit and abs(py - ty) < 3 * unit for px, py in reads)
-                    reads_shown = [round((px - tx) / unit, 1) for px, _ in reads] if tx is not None else reads
-                    print(kind, n, "truth", truth, "| holes off (columns):", reads_shown, "ok" if ok else "BAD", flush=True)
+                    near = [r for r in reads if abs(r[1] - ty) < 3 * unit] if tx is not None else []
+                    best = min(near, key=lambda r: abs(r[0] - tx)) if near else None
+                    ok = best is not None and abs(best[0] - tx) < 0.5 * unit
+                    sure = best[2] if best else 0
+                    off = round((best[0] - tx) / unit) if best else None
+                    print(kind, n, "truth", truth, f"| off {off} columns, sure {sure:.2f}", "ok" if ok else "BAD", flush=True)
                     res[kind][0] += ok
-                    rows.append({"kind": kind, "photo": n, "truth": truth, "off": reads_shown, "right": ok})
+                    rows.append({"kind": kind, "photo": n, "truth": truth, "off": off, "sure": round(sure, 2), "right": ok})
                     continue
                 ok = str(truth).upper().lstrip("D~") in [str(x).upper().lstrip("D~") for x in reads]
                 res[kind][0] += ok
@@ -229,6 +254,10 @@ def test():
                 print(kind, n, "truth", truth, "| read", reads, "ok" if ok else "BAD", f"{secs:.1f} s", flush=True)
     for k, (a, b) in res.items():
         print(f"{k}: {a}/{b} right on photos it never saw")
+    w_rows = [r for r in rows if r["kind"] == "wire" and r["off"] is not None]
+    for name, sel in (("sure", [r for r in w_rows if r["sure"] >= SURE]), ("unsure", [r for r in w_rows if r["sure"] < SURE])):
+        print(f"wire, {name} (code's count: within a quarter hole of a hole's middle = sure): "
+              f"{sum(r['right'] for r in sel)}/{len(sel)} right")
     RUNS.mkdir(parents=True, exist_ok=True)
     (RUNS / "florence_trained_test.json").write_text(json.dumps(rows, indent=1))
 

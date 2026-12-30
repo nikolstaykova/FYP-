@@ -280,3 +280,27 @@ anchor the count.
 
 For training, the target is the typed column's hole near the click, or the click itself where code's numbering
 disagrees by more than 1.5 columns. The test scores whether the model pointed at the right hole, not code's number.
+
+### Second training: 42 wire ends (30 December, 2,000 steps, ~45 minutes on the laptop)
+
+On photos it never saw. Florence-2 points; code snaps the point to the nearest hole and says how sure it is (1 = on
+a hole's middle, 0 = exactly between two holes).
+
+| | First training (14 wire ends) | **Second training (42 wire ends)** |
+|---|---|---|
+| Wire ends on the board | 4/7 | **14/16** |
+| Arduino pins | 9/10 | 9/10 (the miss: no connector found, so it was never asked) |
+
+How sure, and whether it was right:
+
+| Code's certainty | Right |
+|---|---|
+| sure at 0.5 (within a quarter hole of a hole's middle) | 14/15 |
+| sure at 0.7 | **12/12** (the 4 below 0.7: 2 right, 2 wrong) |
+
+- The two misses are IMG_2640 (sure 0.47, flagged unsure) and IMG_2684 (0.64, one column off). They are the two photos
+  every API model also got wrong, and on both the learner's own click was one column off.
+- **At 0.7, every answer code called sure was right**, and both misses were among the unsure ones: those would be
+  asked of the big model or the learner. A larger test set is needed before fixing the threshold.
+- Compare: GPT-6.3 Astra and Opus 5.6 got 11-14/14 on the earlier wire set, at 7-15 s a step; this is ~2 s (finding +
+  pointing), free, on a laptop.
