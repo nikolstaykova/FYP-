@@ -1,0 +1,99 @@
+# Models and hosting: what runs where, and how to serve many learners (30 December 2026)
+
+What the learner asked: should we host our own model, which one, and pay for a subscription? Price is not the only
+concern. In order of importance:
+
+1. **Many people using it at the same time**
+2. **Response speed**
+3. **Accuracy**
+4. **Price**
+
+(A fast answer that is wrong is worse than a slow right one: the learner trusts it and wires the circuit wrong. So
+speed counts once accuracy is good enough.) The measurements behind this are in `MODEL_COMPARISON.md` (Opus, Kimi,
+Qwen on the labelled photos) and `PHOTO_TUNING.md` (sections 20-24).
+
+## 1. Which model is used where now
+
+| Task | Model | Where in the code | How it performs (measured) |
+|---|---|---|---|
+| **Parts check, first look** (what is on the table) | Claude **Haiku** | `gather/gather_flow.py` FIRST | about 6.5 s a look; Haiku names the parts well, reads resistor bands poorly |
+| **Resistor bands** | code finds the bands, **Haiku** names their colours, **Opus** when Haiku is unsure | `gather/resistor.py` | needs a close-up on white paper; 3 Dec: Haiku read 270 Ω as 2.7 kΩ, Opus right (4 s) |
+| **Parts close-up** (a question the check asked) | **Haiku**, then **Opus** once if still unsure | `gather/gather_flow.py`, server `answer_closeup` | 5-12 s Haiku, 3-4 s Opus |
+| **LEGO piece cards** | **Haiku**, **Opus** once | `gather/gather.py` CARD_FIRST / CARD_SECOND | |
+| **A board the database lacks** (describe its pins) | **Opus** | `gather/gather.py` DESCRIBER | |
+| **Step check** (is each leg and wire in the right place) | **Opus** (code's geometry first) | `validator/arduino.py` FIRST | 7-14 s; wires 14/14, Arduino pins 43/43 (labels on the openings), LED legs 10/10 with the side photo |
+| **Finding the board and Arduino in a step photo** | **Haiku** (only when code cannot) | `validator/arduino.py` FINDER, `gather_vlm.zoom` | about 6 s; skipped when code finds both (2 Dec) |
+| **The LED's legs from the side photo** | **Opus** | `validator/led_side.py` | 10/10, about 6 s (runs alongside the main read) |
+| **A new board's reference from the web** | **Opus** | `validator/board_ref_web.py` | every pin within 0.22 of an opening on 5 boards |
+| **Pip, the voice tutor** | Google **Gemini Live** (speech to speech) | `tutor/live.py` MODEL | capped at €4 a lesson |
+| **Pip's free mode, and its "look" tool** | **Haiku** | `tutor/live.py` | |
+| **Making an Arduino lesson from a link** | **Sonnet** (default) | `graph/lessons.py` | about 3-6 minutes, 13-25¢ a lesson |
+| **Making a LEGO lesson** | **Opus** | `graph/lego_3d/lesson.py` (chosen in R28) | |
+| **Part cards** (descriptions, facts) | **Sonnet** | `graph/parts` ("drafted_by") | |
+
+Cost in use: a step check about 5-8¢ (Opus), a parts check about 5¢ (Haiku, with Opus for an unsure close-up),
+so roughly 50¢-$1 a lesson, plus Pip's voice. Lessons and cards are made once, not per learner.
+
+The rule of thumb that came out of the tests: **Haiku to find and name things, Opus to judge exactly where things are**
+(which column, which pin). Every cheaper or open model tried for the "exactly where" part was clearly worse.
+
+## 2. Ways to run the "exactly where" model
+
+| | **Claude through the API (now)** | **Open model, someone else's servers, pay per request** (OpenRouter) | **Our own open model, serverless GPU** (Modal, RunPod...) | **Our own GPU, always on** |
+|---|---|---|---|---|
+| **1. Many at once** | strong: Anthropic serves many requests in parallel; the limit is our account's per-minute allowance (rises with use, or on request) | depends on the provider | one GPU serves about 8-30 at once; more start automatically, each after a cold start | fixed: one GPU's worth |
+| **2. Speed** | 7-14 s a check (it writes a lot) | depends on their servers (to measure) | 1-3 s an answer when warm; a **cold start of about 30 s - 2 min** after idling | 1-3 s, always |
+| **3. Accuracy** | **best measured** | as the model (none tested has matched Opus yet) | as the model | as the model |
+| **4. Price** | 5-8¢ a check; nothing when idle | very low (e.g. Qwen3-VL 8B about 0.15¢ a check) | only while running: about 35-45¢ a lesson on a mid GPU ($0.80-1.10/h), 80¢ on an L40S ($1.95/h) | about €150-200 a month (server) or $600-1,400 a month (cloud GPU kept on) |
+
+**The cold start, and how to hide it.** A serverless GPU switches on with the first request and loads the model
+(about 30 s - 2 min for an 8B model). Start it when a learner **opens a lesson**, not at their first check: they
+spend minutes gathering parts first, so it is warm by the first photo; it switches off a few minutes after the lesson.
+`modal_kimi.py` already sleeps after 5 idle minutes.
+
+**Our own server is a bottleneck too, whichever model.** The image work (straightening the board, the Arduino overlay)
+runs on our server: four checks at once were each about 1.5x slower (PHOTO_TUNING 20.1). For many learners the server
+needs more cores (the Hetzner machine) and the image work in separate processes.
+
+## 3. Letting learners use their own key ("bring your own key")
+
+The idea (the learner): each user enters their own Anthropic, OpenAI (ChatGPT), Google... key, and the app decides
+which request goes to which model on **their** account.
+
+**A subscription is not a key.** Claude Pro or ChatGPT Plus (the monthly chat subscriptions) do not give access to
+the API that an app calls. A user would need an **API key** from the provider's developer console, paid per use on
+their own account. This should be said plainly in the app.
+
+**What it would change:**
+- **Many at once (priority 1): better.** Each user's requests count against their own account's limits, not ours.
+- **Speed (2):** the same per model.
+- **Accuracy (3): only Claude is measured.** The prompts, geometry and checks are tuned on Opus and Haiku. Another
+  provider's models would need the same labelled tests first (the harness runs any model by name:
+  `gather/gather_vlm.ask` routes `claude-...`, `kimi-...`, `qwen...`, and `maker/model` through OpenRouter).
+- **Price (4):** moves to the user.
+
+**How it would work:** a table per task ("find the parts", "read the bands", "judge the step", "describe a new board")
+says which model to use for each provider, the one measured best for that task; the user picks their provider and
+pastes their key once.
+
+**The key's safety (a decision to make):** the project's rule so far is that **the app holds no keys**. With own keys,
+a user's key must live somewhere: on their phone (sent with each request over HTTPS, never logged or stored on our
+server), or stored on our server encrypted. The first is simpler and keeps us from holding anyone's key; either way the
+rule changes, so it needs a deliberate choice.
+
+**Suggested shape:** our own Claude key stays the default, so the app works out of the box; "use my own key" is an
+optional setting for heavy users, classes, or anyone who wants their own billing.
+
+## 4. Recommendation
+
+1. **Now: keep Claude through the API.** It is the only accurate option measured, it handles many users at once, and
+   it costs nothing when idle. No subscriptions: the Qwen token plan and the Kimi credit did not give an accurate
+   enough model (cancel any automatic renewal).
+2. **Speed, without losing accuracy:** code answers by itself when it is sure; shorter answers from Opus; a faster
+   model first with Opus only for the unsure cases; code finding what is new since the last photo.
+3. **Finish the open-model test** (about $5 on OpenRouter: Qwen3-VL 235B and 8B, GLM-4.6V, Gemma 4, Nemotron),
+   measuring accuracy and seconds per answer, alone and with 8 at once; and a load test of our own app (10-20 simulated
+   learners at once).
+4. **If an open model matches Opus:** serve it per request (OpenRouter, simplest) or on our own serverless GPU started
+   when a lesson opens (more control over speed), and measure it again under load.
+5. **Own keys:** an optional setting later, once the key-safety choice is made.

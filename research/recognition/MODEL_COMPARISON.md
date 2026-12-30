@@ -53,3 +53,5 @@ python research/recognition/led_pair_model.py --model=<model>
 python research/recognition/arduino_pin_eval2.py --rule new --model <model>
 ```
 Runs are saved in `research/recognition/runs/wires_board/`, `runs/arduino_pins2/` (named by date and model).
+
+See also `MODELS_AND_HOSTING.md`: which model is used where now, ways to run a model for many learners at once (API, per request, serverless GPU started when a lesson opens), and letting users bring their own key.
