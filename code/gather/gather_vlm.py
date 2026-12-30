@@ -207,8 +207,7 @@ def ask_openrouter(model, images, text, max_tokens=16000):
 
 
 # 30 Dec 2026: three runs each, Opus 5.6 and Sonnet 5.6 both 43/43 pins and 10/10 LED legs every time
-STEP_MODEL = "claude-opus-5-6"
-BACKUP = {"claude-opus-5-6": "claude-sonnet-5-6"}
+from gather.plans import STEP_MODEL, BACKUP  # noqa: E402,F401  (by plan: gather/plans.py)
 
 
 def ask(model, images, text, max_tokens=16000, effort="low"):
@@ -217,8 +216,18 @@ def ask(model, images, text, max_tokens=16000, effort="low"):
     Alibaba Cloud (ask_qwen)."""
     if str(model).startswith("kimi"):
         return ask_kimi(model, images, text, max_tokens, effort)
-    if "/" in str(model):  # "<maker>/<model>": an open model on OpenRouter ("nim:<maker>/<model>": on NVIDIA's)
-        return ask_openrouter(model, images, text, max_tokens)
+    if "/" in str(model):  # "<maker>/<model>": a model on OpenRouter ("nim:<maker>/<model>": on NVIDIA's)
+        try:
+            return ask_openrouter(model, images, text, max_tokens)
+        except RuntimeError as e:
+            # busy, down or out of reach: the same question to the plan's backup (Astra -> Sol, Argon -> Hydrogen);
+            # a refused request of ours (400, 401, 402 out of credit) is not retried
+            backup = BACKUP.get(model)
+            busy = any(f"OpenRouter {c}" in str(e) for c in (429, 500, 502, 503, 504)) or "timed out" in str(e)
+            if not backup or not busy:
+                raise
+            print(f"{model} failed ({str(e)[:40]}): asking {backup}")
+            return ask_openrouter(backup, images, text, max_tokens)
     if str(model).startswith("qwen"):
         return ask_qwen(model, images, text, max_tokens)
     content = []

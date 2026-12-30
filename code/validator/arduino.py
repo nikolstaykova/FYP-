@@ -37,8 +37,9 @@ import sys
 
 # Testing Opus first (15 Nov): Haiku miscounted a column by one and was sure of it (step-20261115-213655-9d61:
 # 14 for 13, twice), so it never asked Opus. Back to Haiku -> Opus once the photos are cropped and zoomed.
-FIRST = "claude-opus-5-6"  # backup Sonnet 5.6: gather_vlm.BACKUP
-SECOND = "claude-opus-5-6"  # backup Sonnet 5.6: gather_vlm.BACKUP
+from gather.plans import STEP_MODEL as _STEP_MODEL  # noqa: E402  (by plan: gather/plans.py)
+FIRST = _STEP_MODEL  # its backup: plans.BACKUP
+SECOND = _STEP_MODEL
 # The Arduino's header from above (17 Nov, learner's photos: read one socket towards AREF 5 times in 9): the header
 # and the connector are tall, so they look shifted against the labels printed on the board (parallax): count the
 # header's openings instead of taking the nearest label.
