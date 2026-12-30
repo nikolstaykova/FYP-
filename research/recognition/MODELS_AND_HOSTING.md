@@ -290,3 +290,16 @@ Real steps again, each model really reading (one run each, per part):
 The big models name more parts right but take twice as long (the crowded Elegoo kit photo: 25-45 s); Haiku and Luna
 are the fast, cheap pair (both miss the box-art photo: Haiku 0/5, Luna 1/5). No fast Gemini for this yet (3.8 Flash
 was too slow on the step tests).
+
+## 11. The line-up per key (decided 30 Dec 2026)
+
+| Job | Claude key | Gemini key | OpenAI key |
+|---|---|---|---|
+| Step check | Opus 5.6 | Gemini 4 Argon | **GPT-6.3 Astra** (default); the learner can switch to **GPT-6.2 Sol** in settings if it costs too much |
+| Backup (busy / down) | Sonnet 5.6 | Gemini 4 Hydrogen | Sol |
+| Quick jobs (parts first look, finding the board) | Haiku 5.5 | Hydrogen | GPT-6 Luna |
+| Pip's voice | phone speech + Haiku (no Claude voice model) | Gemini Live | gpt-realtime-2.1-mini (needs a connector) |
+
+Astra vs Sol (real steps, one run): Astra 14/18, 6.7 s a step, ~80 cents a lesson, 43/43 pins; Sol 12/18, 5.5 s,
+~22 cents a lesson, 41/43 pins. The settings screen should say this plainly (more accurate vs about a quarter of the
+price). Not built yet: the per-key routing table and the own-key setting (section 5's order of building).
