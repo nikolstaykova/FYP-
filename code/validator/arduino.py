@@ -198,6 +198,8 @@ the black part, and not where the wire's colour is).
 {earlier}
 For each item below, find that leg (or wire end) in the photos and answer what is asked:
 {items}
+Column and pin numbers in the step's words are only the lesson's suggestion: the learner may have used other free
+columns. Read where each leg or wire end really is; never give a number because the step says it.
 A wire in the step's words may be a different colour on the learner's board (any colour does the same job, and two
 wires can share a colour): find this step's wire by where it goes, the one that is new since the parts already on the
 board, and follow it from end to end; do not pick a wire just because it has the colour the step names.
@@ -241,8 +243,9 @@ def prompt(plan_, state=None):
                          "it is in exactly the same column; 1 or -1 if it is one column off, towards higher or lower "
                          "numbers; and so on). One column off is a common mistake, so count the holes carefully.")
         else:
-            items.append(f"- {x['key']}: {x['who']}. Which column and which half is it in? (The lesson suggests "
-                         f"{say_place('strip', x['lesson'])}, but any free column is fine.) Give \"column\" and \"half\".")
+            # no "the lesson suggests column N" here: it pulled readings towards the lesson's column (30 Dec: GPT-6.2 Sol
+            # read 12, the lesson's, for a wire in 25); code compares with the lesson afterwards
+            items.append(f"- {x['key']}: {x['who']}. Which column and which half is it in? Give \"column\" and \"half\".")
     note = f"\nAbout this step: {plan_['note']}" if plan_.get("note") else ""
     theirs = {str(k): str(v) for k, v in ((state or {}).get("theirs") or {}).items() if k and v}
     if theirs:  # the learner's own wires and parts (25 Nov: no black wire, so the model took their green signal wire

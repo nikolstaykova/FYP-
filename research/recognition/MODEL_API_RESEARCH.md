@@ -24,6 +24,30 @@ model is best overall, and which model each learner's key uses, with the reasons
 
 Built so far: the Anthropic column. The per-key routing and the own-key setting are still to build.
 
+## After the 30 December fixes: accuracy against price and wait
+
+The fixes: the test now passes the LED side photo as the app does; the instructions no longer suggest the lesson's
+column (a model copied it); a resistor's legs count in either order; the column numbering no longer goes 5 or 10 off;
+and one wrong label was corrected (Fade step 4: GND and 29). Graphs:
+https://claude.ai/artifact/HETsta3JspFFqZGzchEnKw
+
+| Model | Real steps right | Average wait / slowest | Price a lesson | Pins | LED legs | Wire ends (39 photos) |
+|---|---|---|---|---|---|---|
+| Opus 5.6 | **17 of 18** (1 run) | 14.9 s / 31 s | ~60 cents | 43 · 43 · 43 | 10 · 10 · 10 | 35 (1 run) |
+| Sonnet 5.6 | 16 of 18 (1 run) | 14.0 s / 19 s | ~32 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
+| GPT-6.3 Astra* | 14 · 14 · 14 | 6.8 s / 14 s | ~82 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
+| **Gemini 4 Argon** | **16 · 15 · 14** | 9.3 s / 29 s | **~25 cents** | 43 · 42 · 43 | 10 · 10 · 10 | 33 · 33 · 30 |
+| GPT-6.2 Sol | 12 · 12 · 14 | **5.2 s / 8 s** | ~23 cents | 41 · 42 · 42 | 10 · 10 · 9 | 31 · 29 · 29 |
+
+\* Astra was measured before the fixes (no side photo, old instructions), so its real-step score is likely low.
+
+- **Gemini 4 Argon is the cheap model that comes closest to the expensive ones**: 83% of real-step parts against
+  Opus's 94% (one run), at well under half the price, and near-perfect on pins and LEDs. Its weakness: now and then a
+  slow step (29 s once).
+- **GPT-6.2 Sol is the fastest** (never above 8 s a step) and as cheap, but less accurate: 70% of real-step parts,
+  76% of wire ends.
+- Opus is the most accurate, but the slowest and over twice Argon's price.
+
 ## What matters, in order (the learner's priorities)
 
 1. **Many learners at once.**

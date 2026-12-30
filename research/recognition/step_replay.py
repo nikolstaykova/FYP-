@@ -39,7 +39,7 @@ def main(argv=None):
     rows, hits, total = [], 0, 0
     for cid, lab in labels.items():
         d = RUNS / cid
-        side = str(d / "side_1.jpg") if (d / "side_1.jpg").exists() else None
+        side = [str(d / "side_1.jpg")] if (d / "side_1.jpg").exists() else None  # a list, as the app sends
         t = time.time()
         try:
             res = arduino.check(lab["lesson"], lab["step"], photos_of(d), side=side)
@@ -48,6 +48,17 @@ def main(argv=None):
         secs = time.time() - t
         got = res.get("readings") or {}
         marks = {k: right(v, got.get(k)) for k, v in lab["legs"].items()}
+        # a part's two board legs in either order (a resistor goes either way round: 30 Dec, 35/39 read as 39/35)
+        parts = {}
+        for x in arduino.plan(lab["lesson"], lab["step"])["legs"]:
+            if x["kind"] == "strip" and x["key"] in lab["legs"]:
+                parts.setdefault(x.get("part"), []).append(x["key"])
+        for keys in parts.values():
+            if len(keys) == 2 and None not in (marks.get(keys[0]), marks.get(keys[1])):
+                a_, b_ = keys
+                swapped = right(lab["legs"][a_], got.get(b_)) and right(lab["legs"][b_], got.get(a_))
+                if swapped:
+                    marks[a_] = marks[b_] = True
         ok = [m for m in marks.values() if m is not None]
         hits += sum(ok); total += len(ok)
         rows.append({"id": cid, "step": lab["step"], "seconds": round(secs, 1), "right": sum(ok), "of": len(ok),
