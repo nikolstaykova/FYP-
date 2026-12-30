@@ -6,11 +6,11 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/bouncy.dart';
 import 'connect.dart';
-import 'lesson.dart';
+import '../progress.dart';
+import '../session/session.dart';
 
-enum _Filter { all, verified, electronics, lego }
-
-/// Every lesson from the server (the lesson database), to choose from.
+/// Home (30 Dec 2026 redesign): a big title, the lesson in progress to continue, then every lesson as a tile,
+/// grouped. A tile opens the lesson straight away (one path through a lesson, Pip built in).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -20,200 +20,229 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<LessonSummary>> _lessons = Api.instance.lessons();
-  _Filter _filter = _Filter.all;
-  String _q = '';
+  late Future<_Where> _where = _Where.load();
 
   Future<void> _refresh() async {
     final f = Api.instance.lessons(fresh: true);
-    setState(() => _lessons = f);
+    setState(() {
+      _lessons = f;
+      _where = _Where.load();
+    });
     await f.catchError((_) => <LessonSummary>[]);
   }
 
-  List<LessonSummary> _shown(List<LessonSummary> all) => all.where((l) {
-        if (_filter == _Filter.verified && !l.verified) return false;
-        if (_filter == _Filter.electronics && l.isLego) return false;
-        if (_filter == _Filter.lego && !l.isLego) return false;
-        return _q.isEmpty || l.name.toLowerCase().contains(_q) || l.id.toLowerCase().contains(_q);
-      }).toList();
+  Future<void> _open(LessonSummary l, {int step = 0}) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(summary: l, resumeStep: step)));
+    if (mounted) setState(() => _where = _Where.load()); // back home: where they are now
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final now = DateTime.now();
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+      'November', 'December'];
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 8, 14),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Parts Quest', style: t.displaySmall?.copyWith(fontSize: 34))
-                            .animate()
-                            .fadeIn(duration: 300.ms)
-                            .slideX(begin: -0.05),
-                        const SizedBox(height: 2),
-                        Text('What shall we build today?', style: t.titleMedium?.copyWith(color: Pq.muted))
-                            .animate()
-                            .fadeIn(delay: 120.ms),
-                      ]),
-                    ),
-                    IconButton(
-                      tooltip: 'Server',
-                      icon: const Icon(Icons.settings_rounded, color: Pq.muted),
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectScreen())),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: SafeArea(
+              bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  TextField(
-                    onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
-                    decoration: InputDecoration(
-                      hintText: 'Search lessons',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      isDense: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      _chip('All', _Filter.all, Icons.apps_rounded, Theme.of(context).colorScheme.onSurface),
-                      _chip('Verified', _Filter.verified, Icons.verified_rounded, Pq.have),
-                      _chip('Electronics', _Filter.electronics, Icons.memory_rounded, Pq.electronics),
-                      _chip('LEGO', _Filter.lego, Icons.extension_rounded, Pq.lego),
+                padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}',
+                          style: t.bodyMedium?.copyWith(color: Pq.faint, fontWeight: FontWeight.w500)),
+                      const SizedBox(height: 2),
+                      Text('Lessons', style: t.displaySmall?.copyWith(fontSize: 34)),
                     ]),
+                  ),
+                  IconButton(
+                    tooltip: 'Server',
+                    icon: const Icon(Icons.settings_outlined, color: Pq.faint),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectScreen())),
                   ),
                 ]),
               ),
             ),
-            FutureBuilder<List<LessonSummary>>(
-              future: _lessons,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return SliverFillRemaining(hasScrollBody: false, child: _Problem(error: '${snap.error}', retry: _refresh));
-                }
-                if (!snap.hasData) return const _Loading();
-                final shown = _shown(snap.data!);
-                if (shown.isEmpty) {
-                  return SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('No lessons match.', style: t.titleMedium?.copyWith(color: Pq.muted))),
-                  );
-                }
-                return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  sliver: SliverGrid.builder(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 260,
-                      mainAxisExtent: 142,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemCount: shown.length,
-                    itemBuilder: (_, i) => _LessonCard(lesson: shown[i])
-                        .animate(key: ValueKey('${shown[i].id}$_filter'))
-                        .fadeIn(delay: (24 * (i % 16)).ms, duration: 260.ms)
-                        .slideY(begin: 0.12, curve: Curves.easeOutCubic),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, _Filter f, IconData icon, Color c) {
-    final on = _filter == f;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Bouncy(
-        onTap: () => setState(() => _filter = f),
-        child: AnimatedContainer(
-          duration: 200.ms,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: on ? c : c.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(40),
           ),
-          child: Row(children: [
-            Icon(icon, size: 18, color: on ? Colors.white : c),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: on ? Colors.white : c)),
-          ]),
-        ),
+          FutureBuilder<List<LessonSummary>>(
+            future: _lessons,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return SliverFillRemaining(hasScrollBody: false, child: _Problem(error: '${snap.error}', retry: _refresh));
+              }
+              if (!snap.hasData) return const _Loading();
+              final all = snap.data!;
+              return FutureBuilder<_Where>(
+                future: _where,
+                builder: (context, w) {
+                  final where = w.data ?? _Where.empty;
+                  final cont = where.last == null ? null : all.where((l) => l.id == where.last!.$1).firstOrNull;
+                  final groups = <String, List<LessonSummary>>{
+                    'Electronics': [for (final l in all) if (!l.isLego) l],
+                    'LEGO': [for (final l in all) if (l.isLego) l],
+                  };
+                  return SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                    sliver: SliverList.list(children: [
+                      if (cont != null)
+                        _ContinueCard(
+                          lesson: cont,
+                          step: where.last!.$2,
+                          steps: where.last!.$3,
+                          onTap: () => _open(cont, step: where.last!.$2),
+                        ).animate().fadeIn(duration: 250.ms).slideY(begin: 0.06, curve: Curves.easeOutCubic),
+                      for (final g in groups.entries)
+                        if (g.value.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+                            child: Text(g.key.toUpperCase(),
+                                style: t.labelMedium?.copyWith(color: Pq.faint, letterSpacing: 0.6, fontWeight: FontWeight.w500)),
+                          ),
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            // two tiles a row on a phone, more on a wider screen
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: (MediaQuery.sizeOf(context).width / 200).floor().clamp(2, 6),
+                                mainAxisExtent: 118, crossAxisSpacing: 12, mainAxisSpacing: 12),
+                            itemCount: g.value.length,
+                            itemBuilder: (_, i) => _LessonTile(
+                              lesson: g.value[i],
+                              where: where,
+                              onTap: () => _open(g.value[i]),
+                            ).animate().fadeIn(delay: (30 * (i % 12)).ms, duration: 240.ms),
+                          ),
+                        ],
+                    ]),
+                  );
+                },
+              );
+            },
+          ),
+        ]),
       ),
     );
   }
 }
 
-class _LessonCard extends StatelessWidget {
-  const _LessonCard({required this.lesson});
+/// Where the learner is: the lesson to continue, each lesson's step, the finished ones (kept on the phone).
+class _Where {
+  const _Where(this.last, this.steps, this.finished);
+
+  final (String, int, int)? last;
+  final Map<String, (int, int)> steps;
+  final Set<String> finished;
+
+  static const empty = _Where(null, {}, {});
+
+  static Future<_Where> load() async => _Where(await Progress.last(), await Progress.steps(), await Progress.finished());
+}
+
+/// A plain picture for a lesson, from its name (electronics) or its kind (LEGO).
+String lessonEmoji(LessonSummary l) {
+  final n = l.name.toLowerCase();
+  if (l.isLego) return '🧱';
+  if (n.contains('segment') || n.contains('display')) return '🔢';
+  if (n.contains('button') || n.contains('switch')) return '🔘';
+  if (n.contains('servo') || n.contains('motor')) return '⚙️';
+  if (n.contains('potentiometer') || n.contains('knob')) return '🎛️';
+  if (n.contains('sound') || n.contains('buzzer') || n.contains('tone')) return '🔊';
+  if (n.contains('led') || n.contains('blink') || n.contains('fade') || n.contains('light')) return '💡';
+  return '🔌';
+}
+
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({required this.lesson, required this.step, required this.steps, required this.onTap});
 
   final LessonSummary lesson;
+  final int step;
+  final int steps;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = Pq.forLesson(lesson);
     final t = Theme.of(context).textTheme;
+    final frac = steps > 0 ? ((step - 1) / steps).clamp(0.0, 1.0) : 0.0;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFE3EEFF), Color(0xFFF5F9FF)]),
+        border: Border.all(color: const Color(0xFFCFE0FA)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('CONTINUE', style: t.labelMedium?.copyWith(color: Pq.blueDeep, letterSpacing: 0.6, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        Text(lesson.name, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                  value: frac, minHeight: 6, color: Pq.blue, backgroundColor: const Color(0xFFDCE6F5)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(steps > 0 ? 'Step $step of $steps' : 'Step $step', style: t.bodyMedium?.copyWith(color: Pq.muted)),
+        ]),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: Bouncy(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              decoration: BoxDecoration(color: Pq.ink, borderRadius: BorderRadius.circular(14)),
+              alignment: Alignment.center,
+              child: const Text('Continue',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _LessonTile extends StatelessWidget {
+  const _LessonTile({required this.lesson, required this.where, required this.onTap});
+
+  final LessonSummary lesson;
+  final _Where where;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final done = where.finished.contains(lesson.id);
+    final at = where.steps[lesson.id];
+    final (status, color) = done
+        ? ('Done', Pq.blueDeep)
+        : at != null
+            ? (at.$2 > 0 ? 'Step ${at.$1} of ${at.$2}' : 'Step ${at.$1}', Pq.muted)
+            : (lesson.isLego ? 'LEGO · ${lesson.id.replaceAll('-pdf', '')}' : '${lesson.parts.length} parts', Pq.muted);
     return Bouncy(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LessonScreen(summary: lesson))),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          Positioned(
-            right: -18,
-            top: -18,
-            child: Icon(Pq.iconFor(lesson), size: 96, color: c.withValues(alpha: 0.08)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-              Hero(
-                tag: 'icon-${lesson.id}',
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(Pq.iconFor(lesson), color: Colors.white),
-                ),
-              ),
-              const Spacer(),
-              if (lesson.verified)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: Pq.have.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.verified_rounded, size: 14, color: Pq.have),
-                    SizedBox(width: 4),
-                    Text('Verified', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Pq.have)),
-                  ]),
-                ),
-              ]),
-              const Spacer(),
-              Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(height: 1.15)),
-              const SizedBox(height: 4),
-              Text(
-                lesson.isLego ? '${Pq.kindLabel(lesson)} · ${lesson.id.replaceAll('-pdf', '')}'
-                    : '${Pq.kindLabel(lesson)} · ${lesson.parts.length} parts',
-                style: t.bodySmall?.copyWith(color: c, fontWeight: FontWeight.w700),
-              ),
-            ]),
-          ),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Pq.card, borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(lessonEmoji(lesson), style: const TextStyle(fontSize: 24)),
+          const Spacer(),
+          Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: t.titleMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.15)),
+          const SizedBox(height: 4),
+          Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: t.bodySmall?.copyWith(color: color, fontWeight: done ? FontWeight.w600 : FontWeight.w400)),
         ]),
       ),
     );

@@ -3,22 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
 
-/// Colours: the warm paper of the web game, with one bright colour per kind of lesson.
+/// Colours (30 Dec 2026 redesign, "light, camera-first"): white and soft grey, dark text, one blue accent; orange
+/// only for something to fix. Apple's system colours.
 class Pq {
-  static const paper = Color(0xFFF6F3EC);
-  static const paperDark = Color(0xFF141413);
-  static const ink = Color(0xFF1C1B19);
-  static const muted = Color(0xFF6D6A62);
+  static const paper = Color(0xFFFFFFFF); // the page
+  static const card = Color(0xFFF2F2F7); // cards and tiles on it
+  static const paperDark = Color(0xFF000000);
+  static const cardDark = Color(0xFF1C1C1E);
+  static const ink = Color(0xFF1C1C1E);
+  static const muted = Color(0xFF6E6E73);
+  static const faint = Color(0xFF8E8E93);
+  static const blue = Color(0xFF007AFF); // the accent
+  static const blueDeep = Color(0xFF0062CC); // blue text on white
+  static const blueSoft = Color(0xFFE3EEFF);
+  static const fix = Color(0xFFFF9500); // something to fix
+  static const fixDeep = Color(0xFFE08600);
 
-  static const electronics = Color(0xFF2A78D6);
-  static const lego = Color(0xFFEB6834);
-  static const booklet = Color(0xFFE0A21B);
+  static const electronics = blue;
+  static const lego = Color(0xFFFF9500);
+  static const booklet = Color(0xFFFF9500);
 
-  static const have = Color(0xFF1BAF7A);
+  static const have = blue;
   static const swap = Color(0xFF7D5BD6);
-  static const check = Color(0xFFE0A21B);
-  static const missing = Color(0xFFD9453B);
-  static const skipped = Color(0xFF9A978F);
+  static const check = Color(0xFFFF9500);
+  static const missing = Color(0xFFFF3B30);
+  static const skipped = Color(0xFF8E8E93);
 
   static Color forLesson(LessonSummary l) => !l.isLego ? electronics : l.isBooklet ? booklet : lego;
 
@@ -76,9 +85,10 @@ class Pq {
 ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
-    seedColor: Pq.electronics,
+    seedColor: Pq.blue,
     brightness: b,
-    surface: dark ? const Color(0xFF1E1E1C) : Colors.white,
+    primary: Pq.blue,
+    surface: dark ? Pq.cardDark : Colors.white,
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: b);
   final text = base.textTheme.apply(
@@ -87,9 +97,11 @@ ThemeData buildTheme(Brightness b) {
   );
   return base.copyWith(
     scaffoldBackgroundColor: dark ? Pq.paperDark : Pq.paper,
+    splashFactory: NoSplash.splashFactory, // iOS-like: no ink ripples
+    highlightColor: Colors.transparent,
     textTheme: text.copyWith(
-      displaySmall: text.displaySmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1),
-      headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6),
+      displaySmall: text.displaySmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
+      headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
       titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     ),
@@ -101,8 +113,8 @@ ThemeData buildTheme(Brightness b) {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: dark ? const Color(0xFF1E1E1C) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      color: dark ? Pq.cardDark : Pq.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       margin: EdgeInsets.zero,
     ),
     chipTheme: base.chipTheme.copyWith(shape: const StadiumBorder(), side: BorderSide.none),

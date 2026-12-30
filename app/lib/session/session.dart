@@ -21,6 +21,7 @@ import '../pip/summary.dart';
 import '../screens/capture.dart';
 import '../screens/check.dart';
 import '../screens/gather.dart';
+import '../progress.dart';
 import '../theme.dart';
 import '../widgets/bouncy.dart';
 import '../widgets/full_frame.dart';
@@ -44,10 +45,11 @@ const _stageName = {
 const _levelName = {'beginner': 'beginner', 'some': 'some experience', 'advanced': 'advanced'};
 
 class SessionScreen extends StatefulWidget {
-  const SessionScreen({super.key, required this.summary, this.startPip = true});
+  const SessionScreen({super.key, required this.summary, this.startPip = true, this.resumeStep = 0});
 
   final LessonSummary summary;
   final bool startPip;
+  final int resumeStep; // Home's Continue: open on this step
 
   @override
   State<SessionScreen> createState() => _SessionScreenState();
@@ -211,6 +213,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       for (final p in b.pictures) {
         precacheImage(NetworkImage(_api.link(p)), context).catchError((_) {});
       }
+      if (widget.resumeStep > 0 && b.steps.isNotEmpty) _showStep(widget.resumeStep);
       if (widget.startPip) _startPip();
     } catch (e) {
       if (mounted) setState(() => _loadError = e is ApiError ? e.message : '$e');
@@ -551,6 +554,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     }
     _go(Stage.build);
     setState(() => _i = n - 1);
+    Progress.setLast(s.id, n, b.steps.length); // Home's Continue card
     if (_is3d) {
       // a build step: its own step in the viewer, played; a gather card: the model so far, still
       final next = b.steps.skip(n - 1).where((x) => !x.isGather).firstOrNull;
@@ -573,6 +577,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       }
     }
     _go(Stage.done);
+    Progress.markFinished(s.id);
     HapticFeedback.heavyImpact();
     _confetti.play();
   }

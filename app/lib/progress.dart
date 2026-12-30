@@ -18,4 +18,37 @@ class Progress {
 
   static Future<void> setTicked(String lesson, int card, Set<int> got) async =>
       (await _prefs).setStringList('got:$lesson:$card', [for (final g in got) '$g']);
+
+  /// The lesson in progress, for Home's Continue card: {lesson, step, steps}.
+  static Future<void> setLast(String lesson, int step, int steps) async {
+    final p = await _prefs;
+    await p.setString('last:lesson', lesson);
+    await p.setInt('last:step', step);
+    await p.setInt('last:steps', steps);
+    await p.setInt('step:$lesson', step);
+    await p.setInt('steps:$lesson', steps);
+  }
+
+  static Future<(String, int, int)?> last() async {
+    final p = await _prefs;
+    final l = p.getString('last:lesson');
+    if (l == null || (p.getStringList('finished') ?? const []).contains(l)) return null;
+    return (l, p.getInt('last:step') ?? 1, p.getInt('last:steps') ?? 0);
+  }
+
+  /// Where each lesson is: (step, steps), or null if not started; and the finished lessons.
+  static Future<Map<String, (int, int)>> steps() async {
+    final p = await _prefs;
+    return {
+      for (final k in p.getKeys().where((k) => k.startsWith('step:')))
+        k.substring(5): (p.getInt(k) ?? 1, p.getInt('steps:${k.substring(5)}') ?? 0),
+    };
+  }
+
+  static Future<Set<String>> finished() async => ((await _prefs).getStringList('finished') ?? const []).toSet();
+
+  static Future<void> markFinished(String lesson) async {
+    final p = await _prefs;
+    await p.setStringList('finished', {...(p.getStringList('finished') ?? const []), lesson}.toList());
+  }
 }
