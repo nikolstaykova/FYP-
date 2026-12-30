@@ -2005,75 +2005,117 @@ class _StepCheck extends StatelessWidget {
   final VoidCallback onCheck;
   final Future<void> Function(Map<String, dynamic> places) onTell; // where the learner says the unseen legs are
 
+  /// "Move X 1 hole right": from where a part is and where it should be ("22t", "23t"). On the board's picture the
+  /// top half's numbers grow to the right and the bottom half's to the left.
+  static String? _move(Map l) {
+    final a = RegExp(r'^(-?\d+)([tb])$').firstMatch('${l['at'] ?? ''}');
+    final w = RegExp(r'^(-?\d+)([tb])$').firstMatch('${l['want'] ?? ''}');
+    if (a == null || w == null || a.group(2) != w.group(2)) return null;
+    final d = int.parse(w.group(1)!) - int.parse(a.group(1)!);
+    if (d == 0) return null;
+    final right = (d > 0) == (a.group(2) == 't');
+    final who = '${l['who']}'.replaceFirst(RegExp(r'^the ', caseSensitive: false), 'the ');
+    return 'Move $who ${d.abs()} hole${d.abs() > 1 ? 's' : ''} ${right ? 'right' : 'left'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (busy) {
       return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(18)),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Pq.card, borderRadius: BorderRadius.circular(18)),
         child: const Row(children: [
-          SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+          SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Pq.blue)),
           SizedBox(width: 12),
-          Text('Checking your board…', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text('Checking your board…', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         ]),
       ).animate(onPlay: (a) => a.repeat(reverse: true)).fade(begin: 0.7, end: 1, duration: 700.ms);
     }
     final r = result;
-    if (r == null) {
-      return SoftButton(label: 'Check my step', icon: Icons.photo_camera_rounded, color: color, onTap: onCheck);
-    }
+    if (r == null) return const SizedBox.shrink(); // the shutter in the bottom bar checks the step
     final v = '${r['verdict']}';
-    final (tone, icon, title) = switch (v) {
-      'pass' => (Pq.have, Icons.check_circle_rounded, 'Spot on!'),
-      'harmless' => (Pq.have, Icons.check_circle_rounded, 'All good'),
-      'moved' => (Pq.swap, Icons.swap_horiz_rounded, 'All connected, in your own columns'),
-      'unsure' => (Pq.check, Icons.help_rounded, "I couldn't see everything"),
-      'retake' => (Pq.check, Icons.photo_camera_back_rounded, 'Take it again'),
-      'wrong' => (Pq.missing, Icons.build_circle_rounded, 'Something to fix'),
-      _ => (Pq.muted, Icons.error_outline_rounded, "The check didn't work"),
+    final (tone, caption) = switch (v) {
+      'pass' => (Pq.blueDeep, 'Looks right'),
+      'harmless' => (Pq.blueDeep, 'All good'),
+      'moved' => (Pq.blueDeep, 'All connected, in your own columns'),
+      'unsure' => (Pq.fixDeep, "I couldn't see everything"),
+      'retake' => (Pq.fixDeep, 'Take it again'),
+      'wrong' => (Pq.fixDeep, 'Almost there'),
+      _ => (Pq.muted, "The check didn't work"),
     };
-    final legs = (r['legs'] as List? ?? const []).cast<Map>().where((l) => '${l['words'] ?? ''}'.isNotEmpty).toList();
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: tone.withValues(alpha: 0.5), width: 1.5),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(icon, color: tone),
-          const SizedBox(width: 8),
-          Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: tone, fontSize: 16))),
-        ]),
-        if (v == 'error' || v == 'retake') Padding(padding: const EdgeInsets.only(top: 6), child: Text('${r['say']}')),
-        for (final l in legs)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('${'${l['who']}'.replaceFirst('the ', 'The ')}: ${l['words']}', style: const TextStyle(height: 1.3)),
+    final legs = (r['legs'] as List? ?? const []).cast<Map>().toList();
+    final fix = r['fix_picture'] is Map ? r['fix_picture'] as Map : null;
+    final firstWrong = legs.where((l) => l['status'] == 'wrong').firstOrNull;
+    final headline = firstWrong == null ? null : (_move(firstWrong) ?? 'Fix ${'${firstWrong['who']}'.replaceFirst('the ', 'the ')}');
+    Widget row(Map l) {
+      final st = '${l['status']}';
+      final want = RegExp(r'^(-?\d+)').firstMatch('${l['want'] ?? ''}')?.group(1);
+      final (dot, label) = switch (st) {
+        'ok' => (Pq.blue, 'Right'),
+        'moved' => (Pq.blue, 'Fine'),
+        'wrong' => (Pq.fix, want != null ? 'Move to $want' : 'Fix it'),
+        _ => (Pq.faint, 'Not sure'),
+      };
+      final who = '${l['who']}'.replaceFirst('the ', 'The ');
+      final sub = st == 'ok' || st == 'moved' ? (l['place'] ?? '') : (l['words'] ?? '');
+      return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: Pq.card, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Icon(Icons.circle, size: 12, color: dot),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(who, style: const TextStyle(fontSize: 16)),
+              if ('$sub'.isNotEmpty)
+                Text('$sub', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Pq.muted)),
+            ]),
           ),
-        if (v == 'pass' || v == 'harmless' || v == 'moved' || v == 'wrong')
-          // the photo reading can be a column off: the learner, who sees the board, can put it right
-          _TellWhere(
-              legs: (r['legs'] as List? ?? const []).cast<Map>().toList(),
-              onTell: onTell,
-              title: 'Is that where they are? Put right any I misread',
-              startOpen: false),
-        if (v != 'pass' && v != 'harmless' && v != 'moved') ...[
-          const SizedBox(height: 10),
-          if (v == 'unsure')
-            _TellWhere(legs: (r['legs'] as List? ?? const []).cast<Map>().where((l) => l['status'] == 'unsure').toList(), onTell: onTell),
-          SoftButton(
-              label: v == 'unsure' ? 'Or take another photo' : v == 'retake' ? 'Take it again' : 'Fixed it: check again',
-              icon: Icons.refresh_rounded,
-              color: tone,
-              onTap: onCheck),
-        ],
-      ]).animate().fadeIn().slideY(begin: 0.1),
-    );
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: st == 'wrong' ? Pq.fixDeep : st == 'ok' || st == 'moved' ? Pq.blueDeep : Pq.muted)),
+        ]),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(caption.toUpperCase(), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.6, color: tone)),
+      if (headline != null) ...[
+        const SizedBox(height: 6),
+        Text(headline, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+      ],
+      if (fix != null) ...[
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Image.memory(base64Decode('${fix['jpeg']}'), width: double.infinity, fit: BoxFit.cover, gaplessPlayback: true),
+        ),
+      ],
+      if (v == 'error' || v == 'retake') Padding(padding: const EdgeInsets.only(top: 6), child: Text('${r['say']}')),
+      for (final l in legs) row(l),
+      if (v == 'pass' || v == 'harmless' || v == 'moved' || v == 'wrong')
+        // the photo reading can be a column off: the learner, who sees the board, can put it right
+        _TellWhere(legs: legs, onTell: onTell, title: 'Is that where they are? Put right any I misread', startOpen: false),
+      if (v != 'pass' && v != 'harmless' && v != 'moved') ...[
+        const SizedBox(height: 10),
+        if (v == 'unsure') _TellWhere(legs: legs.where((l) => l['status'] == 'unsure').toList(), onTell: onTell),
+        SizedBox(
+          width: double.infinity,
+          child: Bouncy(
+            onTap: onCheck,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Pq.ink, borderRadius: BorderRadius.circular(16)),
+              child: Text(v == 'unsure' ? 'Take another photo' : v == 'retake' ? 'Take it again' : 'Check again',
+                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      ],
+    ]).animate().fadeIn().slideY(begin: 0.06);
   }
 }
-
 
 /// The legs the photo could not show: the learner types where they are (column and half, or the Arduino pin).
 class _TellWhere extends StatefulWidget {

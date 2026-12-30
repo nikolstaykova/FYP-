@@ -533,8 +533,12 @@ def _run(plan_, readings, where0, order):
         if place and status in ("ok", "moved") and x["kind"] != "part":
             where[x["lesson"]] = place
             used[place] = x["lesson"]
-        out.append({"key": x["key"], "leg": x["leg"], "who": x["who"], "kind": x["kind"], "status": status,
-                    "place": say_place(x["kind"], place) if place else None, "words": words})
+        row = {"key": x["key"], "leg": x["leg"], "who": x["who"], "kind": x["kind"], "status": status,
+               "place": say_place(x["kind"], place) if place else None, "words": words}
+        if status == "wrong" and x["kind"] == "strip" and place:
+            # where it is and where it should be, as places ("22t", "23t"): for the "almost there" picture
+            row["at"], row["want"] = place, where.get(x["lesson"], x["lesson"])
+        out.append(row)
     return out, where
 
 
@@ -924,8 +928,24 @@ def check(lesson_id, step, photos, state=None, keep=None, side=None):
            "unsure": "I couldn't see everything: " + "; ".join(f"{r['who']}: {r['words']}" for r in res["legs"] if r["status"] == "unsure"),
            "wrong": "Something needs fixing: " + "; ".join(f"{r['who']}: {r['words']}" for r in res["legs"] if r["status"] == "wrong"),
            }[res["verdict"]]
+    # "almost there": the learner's own photo cut around the first part to move, marked where it is and should be
+    fix = None
+    for r_ in res["legs"]:
+        if r_.get("at") and r_.get("want"):
+            try:
+                from validator import fix_view
+                pic = fix_view.picture(photos[0], geo, r_["at"], r_["want"])
+            except Exception:
+                pic = None
+            if pic:
+                import base64
+                fix = {"key": r_["key"], "at": r_["at"], "want": r_["want"], "jpeg": base64.b64encode(pic).decode()}
+                if keep:
+                    (pathlib.Path(keep) / "fix.jpg").write_bytes(pic)
+            break
     return {**res, "asks": _asks(res), "moved_earlier": moved[:5], "say": say, "step": p["step"], "n": p["n"],
-            "readings": readings, "steps": steps, "cost_usd": round(sum(s.get("cost_usd") or 0 for s in steps), 6)}
+            "readings": readings, "steps": steps, "fix_picture": fix,
+            "cost_usd": round(sum(s.get("cost_usd") or 0 for s in steps), 6)}
 
 
 def told(lesson_id, step, state, readings, places):
