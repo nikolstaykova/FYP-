@@ -232,3 +232,28 @@ sure, and code finding what is new since the last photo, so the model only confi
 
 **Not yet moved to 5.6:** the parts describer, the parts close-up's second look, the resistor bands' second look and a
 new board's reference from the web still use Opus 5.5, until tested on 5.6.
+
+## 9. OpenAI and Google, for a learner's own key (30 Dec 2026, one run each, through OpenRouter)
+
+The same tests, per-part step check, one run each (for orientation; the Claude models were run three times).
+
+| Model | Real steps (10) right | Average wait a step | Median / slowest | Arduino pins (43) | LED legs (10) | Wires (14)* | Pin test cost |
+|---|---|---|---|---|---|---|---|
+| *Opus 5.6 (three runs)* | *70%* | *14.8 s* | | *43* | *10* | *12-13* | *$1.10* |
+| *Sonnet 5.6 (three runs)* | *70%* | *13.2 s* | | *43* | *10* | *12-13* | *$0.61* |
+| **Gemini 4 Argon** | 13/18 | 15.0 s | 12.8 / 32.0 s | **43** | 10 | 12 | **$0.51** |
+| Gemini 4 Hydrogen | 13/18 | 13.8 s | 16.7 / 22.7 s | 42 | 10 | 12 | $0.33 |
+| **GPT-6.3 Astra** | 12/18 | 13.2 s | 11.8 / 26.1 s | **43** | 10 | 12 | $2.09 |
+| GPT-6.2 Sol | 13/18 | 14.9 s | 10.8 / 29.3 s | 41 | 10 | 12 | $0.50 |
+| GPT-6 Luna | | | | 28 | 8 | 12 | dropped |
+| Gemini 3.8 Flash | | | | | 6 | 13 | dropped (too slow) |
+
+\* before the geometry fix (Claude then 11-13).
+
+- **For the first time, models outside Claude match it:** Gemini 4 Argon and GPT-6.3 Astra 43/43 pins, both 10/10
+  LED legs, and on real steps within a part of Claude, at about the same wait (13-15 s; through OpenRouter, so a
+  direct key may be a little faster).
+- **Best per company (for a learner's own key):** Google **Gemini 4 Argon** (all pins, cheapest), Hydrogen if speed
+  matters more than one pin in 43; OpenAI **GPT-6.3 Astra** (all pins, fastest on average, but about 4x the price of
+  Sol), GPT-6.2 Sol as the cheaper one (41/43).
+- Before any is used: three runs each (as for Claude), and a direct key from Google / OpenAI timed, not only OpenRouter.

@@ -61,7 +61,7 @@ def main(argv=None):
     print(f"{a.model}: {hits}/{total} parts right · median {med:.1f}s, slowest {secs[-1] if secs else 0:.1f}s per step · ${cost:.2f}")
     out = ROOT / "research" / "recognition" / "runs" / "step_replay"
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.model.replace('claude-', '')}.json").write_text(json.dumps(rows, indent=1))
+    (out / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.model.replace("claude-", "").replace("/", "_")}.json").write_text(json.dumps(rows, indent=1))
 
 
 if __name__ == "__main__":
