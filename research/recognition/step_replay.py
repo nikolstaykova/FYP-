@@ -51,7 +51,9 @@ def main(argv=None):
         ok = [m for m in marks.values() if m is not None]
         hits += sum(ok); total += len(ok)
         rows.append({"id": cid, "step": lab["step"], "seconds": round(secs, 1), "right": sum(ok), "of": len(ok),
-                     "cost_usd": res.get("cost_usd"), "marks": marks})
+                     "cost_usd": res.get("cost_usd"), "marks": marks,
+                     "read": {k: {f: (got.get(k) or {}).get(f) for f in ("column", "half", "pin", "sure", "why")} for k in lab["legs"]},
+                     "label": lab["legs"]})
         print(f"{cid} {lab['step']:8} {secs:5.1f}s  {sum(ok)}/{len(ok)}  ${res.get('cost_usd') or 0:.3f}", flush=True)
     secs = sorted(r["seconds"] for r in rows)
     med = secs[len(secs) // 2] if secs else 0

@@ -174,3 +174,15 @@ from photo to verdict (`research/recognition/step_replay.py --model <model>`).
   Arduino pin: the numbered Arduino), all parts at the same time; a second look also per part. One part's legs stay
   in one question (asked apart, a resistor's two legs were swapped).
 - `PINPOINT_ONE_LOOK=1` goes back to one question for everything.
+
+### 7.1 Three runs each, old and new question style (30 Dec)
+
+| Real steps (10, learner's labels) | Run 1 | Run 2 | Run 3 | All | Average wait |
+|---|---|---|---|---|---|
+| Opus 5.6, one question | 11/16 | 11/16 | 10/16 | 67% | 18.3 s |
+| Sonnet 5.6, one question | 11/16 | 10/18 | 12/16 | 66% | 17.8 s |
+| **Opus 5.6, per part** | 13/18 | 13/18 | 11/17 | **70%** | **14.8 s** |
+| **Sonnet 5.6, per part** | 13/18 | 13/18 | 12/18 | **70%** | **13.2 s** |
+
+The benchmark sets after the change (they share the step check's instructions, shortened "why"): pins 43/43 in all
+three runs for both; wires Opus 13, 12, 13 and Sonnet 13, 12, 12 of 14 (before: 12-13). No drop anywhere.
