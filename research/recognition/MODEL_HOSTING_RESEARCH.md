@@ -1,5 +1,11 @@
 # Model hosting research: which open vision model we host, run and train (30 December 2026)
 
+> **Decision (30 December 2026): we are not training or hosting our own model.** The step check will use one of
+> the available API models: GPT-6.3 Astra, Claude Opus 5.6 or Gemini 4 Argon. Which one is not decided yet (see
+> `MODEL_API_RESEARCH.md`). Why: the section "Why we stopped" at the end of this document. The research below is kept
+> in case we come back to it.
+
+
 **The question.** We want our own hosted model as the "use ours" option, so a learner without a key can use the app.
 It must be accurate and give fast answers, and it must be open (weights we can download, run and fine-tune on our
 own photos). Which model, how would we host it, and could training make it as good as Claude, GPT or Gemini at our
@@ -304,3 +310,46 @@ How sure, and whether it was right:
   asked of the big model or the learner. A larger test set is needed before fixing the threshold.
 - Compare: GPT-6.3 Astra and Opus 5.6 got 11-14/14 on the earlier wire set, at 7-15 s a step; this is ~2 s (finding +
   pointing), free, on a laptop.
+
+
+## Why we stopped (30 December 2026)
+
+**What we tried.**
+1. **Open vision models as they are** (Qwen4-35B-A3B, Qwen3.8-27B, Gemma 4 31B, GLM-5.4, DeepSeek V4.1 Flash, Muse
+   Glimmer-30B, Nemotron 3.5 Super VL), through the app's real step-check flow.
+   - The best got 7 of 18 real-step parts and 32 of 43 pins, against 13-14 of 18 and 43 of 43 for the API models.
+   - None was faster.
+2. **A small model with code** (Florence-2: code straightens the board, the model finds and points, code snaps to a
+   hole).
+   - Trained on the learner's photos, it reached 14/16 wire ends, 9/10 Arduino pins and 3/4 LEDs, on photos it never
+     saw.
+   - It answered in about 2 s, free, on a laptop.
+
+**Why we did not go on.**
+- **Every part type needs its own training and its own photos.** Wires only improved once the learner took and labelled
+  39 more photos (4/7 to 14/16). Untrained, it found resistors in only 3 of 12 photos. Buttons, potentiometers,
+  displays, sensors and every new part a lesson adds would each need the same: photos, labels, training, testing. That
+  is a lot of work for every part, now and later.
+- **It cannot handle what it has not learned.** A new part, an unexpected wire, or something pulled out would be
+  missed. So a big model would still be needed for those, which means two systems to build and keep right.
+- **A sure-but-wrong small-model answer would get through unchecked.** That was 0 of 12 so far, but on small test sets
+  and only for wires.
+- **Hosting is more work too:** a GPU server, cold starts, keeping it warm, scaling to many learners, updates.
+- **The API models already do the whole job, for any part, and fast enough.** On the same real steps, GPT-6.3 Astra
+  got 14/18 parts in all three runs at about 7 s a step. Opus 5.6 got 11-13/18 at about 15 s.
+
+**What we kept from this work** (it helps any model):
+- **The column numbering fix.** Code compares the printed numbers' shapes with saved examples, so a photo that cuts
+  off the board's end is no longer numbered 5 or 10 off: 58/58 photos numbered right, was 54/58.
+- **The per-part questions** (one small question per part, all at once): 3.5-4.6 s faster a step.
+- **The labelling pages and the labelled photos:** 61 board-wire photos, 43 Arduino pin photos, 10 LED pairs and 12
+  resistor photos. They are test sets for whichever model is chosen.
+
+**The choice still to make**, among the available models (three runs each, `MODEL_API_RESEARCH.md`):
+
+| Model | Real-step parts | Wait a step | Price a lesson |
+|---|---|---|---|
+| GPT-6.3 Astra | 14 · 14 · 14 of 18 | ~7 s | ~80 cents |
+| Claude Opus 5.6 | 13 · 13 · 11 | ~15 s | ~55 cents |
+| Gemini 4 Argon | 13 · 10 · 13 | ~8-12 s | ~22 cents |
+| GPT-6.2 Sol | 12 · 11 · 12 | ~6 s | ~22 cents |
