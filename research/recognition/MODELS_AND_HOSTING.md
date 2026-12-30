@@ -103,24 +103,34 @@ optional setting for heavy users, classes, or anyone who wants their own billing
    when a lesson opens (more control over speed), and measure it again under load.
 5. **Own keys:** an optional setting later, once the key-safety choice is made.
 
-## 5. The target design (the learner's choice, 30 December): both options
+## 5. The target design (updated 30 December 2026): hosted for learners, own key for organisations
 
-One setting, two choices:
+**Why this order.** A subscription (Claude Pro, ChatGPT Plus, Google AI Pro) is not an API key: at every company, an
+app like ours can only use a developer API key with its own paid credit. Most learners will not make a developer
+account, add a card and buy credit to use a learning app. So the hosted option is what nearly every learner uses, and
+"use your own key" is for **schools, clubs and companies**. They may already have an API account or contract, may need
+photos to go only through their own agreement (privacy, school rules), want their own billing and limits, and may
+adapt the app for their own use.
 
-| | **"Use Parts Quest's model"** (default) | **"Use my own key"** (optional) |
+| | **"Use Parts Quest's model"** (default) | **"Use our organisation's key"** (for schools and companies) |
 |---|---|---|
-| Who it is for | everyone, no account or key needed | heavy users, classes, anyone wanting their own limits and billing |
-| Which model | the model measured best for each task, on our account: **Claude now**; an open model on our own serverless GPUs (started when a lesson opens) once one passes the photo tests | per task, the model measured best **on the user's provider** (Anthropic, OpenAI, Google...); a provider with no model passing a task is not offered for it |
-| Many at once | our limits: a daily allowance per user; automatic scaling once self-hosted | the user's own account limits |
-| Who pays | us | the user |
+| Who it is for | every learner: no account or key | schools, clubs, companies, makers who already have API access |
+| Which model | the one model chosen for the step check (from `MODEL_API_RESEARCH.md`; not decided yet), on our account | per task, the model measured best on the organisation's provider (the line-up per key in `MODEL_API_RESEARCH.md`) |
+| Many at once | our limits: a daily allowance per learner | the organisation's own account limits |
+| Who pays | the learner, through a plan in the app: a free allowance, then a small subscription (the step checks cost about 25-80 cents a lesson, depending on the model) | the organisation, on its own bill |
 
 **Conditions:**
-1. **The hosted option must be accurate first**: Claude until an open model passes the same labelled tests (`MODEL_COMPARISON.md`); then swapped in without the learner seeing a change.
-2. **Own keys only get tested models**: a routing table per task and provider, filled from the labelled tests; `gather_vlm.ask` already reaches Anthropic, Moonshot, Alibaba Cloud and OpenRouter by model name.
-3. **Keys stay on the user's phone**: kept in the phone's secure storage, sent with each request over HTTPS, used for that request only, never stored or logged on our server. This changes the "the app holds no keys" rule: a decision to confirm.
-4. **A subscription is not a key**: the app says that Claude Pro / ChatGPT Plus do not work here; an API key from the provider's developer console does.
+1. **Own keys only get tested models**: a routing table per task and provider, filled from the labelled tests.
+2. **Keys stay with the organisation**: kept in the phone's secure storage (or the organisation's own server), sent
+   with each request over HTTPS, used for that request only, never stored or logged on our server. This changes the
+   "the app holds no keys" rule: a decision to confirm.
+3. **A subscription is not a key**: the setting says so, and links to each provider's developer console.
+4. **Google's free tier**: a free Gemini key has daily limits that may not cover a lesson, may not include the best
+   models, and its requests may be used by Google to improve its models (learners' photos). Check before offering it.
 
-**Order of building:** (1) the per-task routing table on the server, all on Claude as now; (2) the own-key setting in the app (Anthropic first, the only provider tested); (3) a daily allowance for the hosted option; (4) other providers as each passes the tests; (5) our own hosted open model, if one passes.
+**Order of building:** (1) choose the step-check model for the hosted option; (2) the per-task routing table on the
+server; (3) the free allowance and plan for the hosted option; (4) the organisation-key setting, one provider at a
+time, each only once its models pass the tests.
 
 ## 6. The best Claude model per task (measured 30 December 2026)
 
