@@ -116,3 +116,39 @@ One setting, two choices:
 4. **A subscription is not a key**: the app says that Claude Pro / ChatGPT Plus do not work here; an API key from the provider's developer console does.
 
 **Order of building:** (1) the per-task routing table on the server, all on Claude as now; (2) the own-key setting in the app (Anthropic first, the only provider tested); (3) a daily allowance for the hosted option; (4) other providers as each passes the tests; (5) our own hosted open model, if one passes.
+
+## 6. The best Claude model per task (measured 30 December 2026)
+
+The current Claude models on the same three labelled sets (`MODEL_COMPARISON.md`), same code and prompts, run the
+same day (Opus 5.5, the model used now, re-run on the wires the same day as the baseline):
+
+| Set | Opus 5.5 (now) | **Opus 5.6** | **Sonnet 5.6** | Fable 5.2 | Haiku 5.5 |
+|---|---|---|---|---|---|
+| Arduino pins (43) | 43/43 (Nov) | **43/43** | **43/43** | 38/43 | 33/43 |
+| LED legs from two photos (10) | 10/10 (Nov) | **10/10** | **10/10** | 10/10 | 9/10 |
+| Wire ends, geometry first (14) | 11/14 | 11/14 | 11/14 | 10/14 | 13/14 |
+| Seconds per answer (median, pins / wires) | — / 11.2 | **9.7 / 9.7** | 10.1 / 10.8 | 7.5 / 8.3 | 12.0 / 11.6 |
+| Price per 1M tokens (in / out) | $4 / $20 | $4 / $20 | **$2 / $10** | $8 / $40 | $0.10 / $0.50 |
+
+- **The wire set dropped for every model** (Opus 5.5 was 14/14 on 17 Nov): three photos (IMG_2640, 2641, 2684) are
+  missed by Opus 5.5, Opus 5.6 and Sonnet 5.6 alike, one of them read by code's geometry itself. The code has changed
+  since November: a regression to find, not a difference between models.
+- **Opus 5.6 and Sonnet 5.6 are as accurate as Opus 5.5** on pins and LED legs, and a little faster. Sonnet 5.6 costs
+  half. **Fable 5.2** is the fastest but misses five pins (one socket off); **Haiku 5.5** misses ten.
+- **The step check with a Claude key:** Sonnet 5.6 (same accuracy as Opus, half the price) or Opus 5.6 (slightly
+  faster). Keep Opus 5.6 as the second look for what Sonnet is unsure of. To confirm on whole step checks (the real
+  photos of the runs) before switching the app.
+
+**With only a Claude key, each part of a lesson:**
+
+| Lesson part | Model |
+|---|---|
+| Pip talking (no Claude voice model) | the phone's speech recognition -> **Haiku 5.5** writes the reply -> the phone's voice (Pip's free-voice mode) |
+| Pip's look tool, the parts photo, finding the board when code cannot | **Haiku 5.5** |
+| Resistor bands, close-ups | code + **Haiku 5.5**, **Opus** once when unsure |
+| An unknown board's pins | **Opus** |
+| Step check, LED side photo | code's geometry first, then **Sonnet 5.6 / Opus 5.6** (see above) |
+
+**Pip's voice by key:** Google: Gemini Live (as now, their key instead of ours); OpenAI: gpt-realtime-2.1-mini (fast,
+speech to speech; needs a new connection in the app); Anthropic: no voice model, so the free-voice mode above. The
+user's key is used by our server once per session to make a short-lived token, never stored.
