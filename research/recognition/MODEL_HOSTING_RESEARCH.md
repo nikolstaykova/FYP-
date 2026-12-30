@@ -218,3 +218,27 @@ memory.
 - The loss fell from 4.4 to 2.3 in the first 50 steps.
 - Then the test, only on the held-out photos (`florence_train.py test`): the untrained model's connector boxes, the
   trained model's point inside each one, and code's column or pin, against the labels.
+
+### First result (30 December, 1,500 steps, 31 minutes on the laptop; tested only on photos it never saw)
+
+| | Untrained Florence-2 + code's rule | **Trained Florence-2** | Time a connector |
+|---|---|---|---|
+| Arduino pins (10 held-out photos; GND left out) | 6/10 | **9/10** | ~0.5 s |
+| Wire ends on the board (7 held-out photos) | 4/7 | 4/7 | ~0.5 s |
+
+- **Pins: 9/10.** The one miss (IMG_2716) is a photo where the untrained step found no wire connector: its only
+  boxes were on the lower header. The trained model was never asked about it. Every connector that was found, it
+  pointed at the right pin.
+- **Wires: no better yet (4/7).** The misses are IMG_2640 (46 for 45) and IMG_2684 (3 for 2), the two photos every
+  API model also got wrong, plus IMG_2688 (0 for 2).
+  - It learned from only 14 wire ends, against 30 pin ends. The wire set is too small to learn from.
+  - On IMG_2640 and IMG_2684 the learner's own click was also one column off.
+- The loss fell from 4.4 to about 1.4 and was still falling slowly at the end.
+- Speed: about half a second a connector, after one connector finder pass (~1.4 s a photo).
+
+**Next.**
+1. More labelled wire photos: about 100 wire ends, from the labelling page and the step photos.
+2. Point at both LED legs, from the side photo.
+3. Train longer (the loss was still falling), and Florence-2 large on a rented GPU.
+4. Put it in the step check as the first reader, with the big model asked only when Florence-2 and code disagree;
+   then score it on the real steps.
