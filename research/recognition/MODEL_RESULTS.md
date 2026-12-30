@@ -107,6 +107,20 @@ run of three was slower (a 27 s step), missed one pin, and got 10/18 on real ste
 
 Best per company: Anthropic Opus 5.6 (or Sonnet 5.6), OpenAI GPT-6.3 Astra, Google Gemini 4 Argon.
 
+### Other Google models (30 Dec, one run each): is there a better one for a Google key?
+
+| Model (price in / out) | Real steps | Median / slowest step | LED legs | Arduino pins |
+|---|---|---|---|---|
+| Gemini 4 Argon ($4 / $20; three runs) | 13 · 10 · 13 of 18 | 8.1 / 10-27 s | 10 · 10 · 10 | 43 · 42 · 43 |
+| Gemini 4 Neon ($3 / $15) | **14/17** | 20.3 / 31.5 s (too slow) | 9 | 43 |
+| Gemini 4 Carbon ($4 / $20) | 13/18 | 8.3 / 11.0 s | 10 | 42 |
+| Gemini Helium ($1.50 / $7.50, newest) | 11/18 | 8.7 / 11.8 s | 10 | 39 |
+
+No clearly better Google model. Neon is the most accurate on real steps, but it waits about 20 s a step, slower
+than Opus, so it is out on speed. Carbon is about the same as Argon (one run). Helium is cheaper, but missed 4 pins.
+Argon stays the Google pick. Carbon could be its backup, if three runs of Carbon hold up; for now the backup is
+Hydrogen.
+
 ## Which model performs best overall
 
 **For the step check** (the job that matters most: exactly where each part is):
