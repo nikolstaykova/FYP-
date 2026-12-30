@@ -4,6 +4,26 @@ One place for the model tests run from 3 to 30 December 2026: what each test che
 model is best overall, and which model each learner's key uses, with the reasons. The detail behind each number is in
 `MODELS_AND_HOSTING.md` (sections 6-11), `MODEL_COMPARISON.md` (Kimi, Qwen) and `PHOTO_TUNING.md` (sections 22-24).
 
+## Final: which company's model does what (decided 30 December 2026)
+
+| Company (learner's key) | Job | Model | Why |
+|---|---|---|---|
+| **Anthropic** (also our hosted option today) | Step check (exactly where each part is) | **Claude Opus 5.6** | right on every pin and LED leg in 3 of 3 runs; the learner's choice; in the app now |
+| Anthropic | Backup when Opus is busy or down | Claude Sonnet 5.6 | as accurate on pins and LED legs, half the price; answers automatically (in the app now) |
+| Anthropic | Quick jobs (parts first look, finding the board) | Claude Haiku 5.5 | fast (~10 s a look) and cheap (0.15 cents) |
+| Anthropic | Pip's voice | the phone's own speech, with Haiku | Claude has no voice model |
+| **OpenAI** | Step check | **GPT-6.3 Astra** (default) | best of all: 14/18 real-step parts in 3 of 3 runs, 43/43 pins, ~7 s a step |
+| OpenAI | Step check, cheaper choice in settings | GPT-6.2 Sol | fastest (5.5 s a step), about a quarter of the price, 41/43 pins |
+| OpenAI | Backup | GPT-6.2 Sol | fast and cheap |
+| OpenAI | Quick jobs | GPT-6 Luna | ~10 s a look, 0.11 cents (too inaccurate for checks: 28/43 pins) |
+| OpenAI | Pip's voice | gpt-realtime-2.1-mini | OpenAI's light speech-to-speech model (connector to build) |
+| **Google** | Step check | **Gemini 4 Argon** | 43/43 pins in 2 of 3 runs, 10/10 LED legs, ~8 s a step, ~22 cents a lesson; no newer Gemini better |
+| Google | Backup | Gemini 4 Hydrogen | 42/43 pins, cheapest (Carbon may replace it after three runs) |
+| Google | Quick jobs | Gemini 4 Hydrogen | most accurate quick look (45/50), slower than Haiku (~19 s) |
+| Google | Pip's voice | Gemini Live | already Pip's voice |
+
+Built so far: the Anthropic column. The per-key routing and the own-key setting are still to build.
+
 ## What matters, in order (the learner's priorities)
 
 1. **Many learners at once.**
