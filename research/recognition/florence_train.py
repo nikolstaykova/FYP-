@@ -55,6 +55,11 @@ def samples():
         for (x, y), t in zip(m["points"], m["truth"]):
             h = m["half"][min(len(m["half"]) - 1, int(y))]
             hx = _hole_x(m["col"][h or 0], t, x)  # the labelled column's hole, at the clicked row
+            if abs(hx - x) > 1.5 * 36:
+                # code's numbering disagrees with the learner's typed number by far more than a click can be off
+                # (30 Dec: 4 photos with an end of the board outside the picture were numbered 10 off; the
+                # learner's number was right): the click itself is the target
+                hx = x
             out.append((WORK / f"{n}.jpg", (hx, y), 36, "wire", n, t))
     p = json.loads((WORK / "pins" / "meta.json").read_text())
     for n, m in p.items():
@@ -67,7 +72,10 @@ def samples():
 
 
 def held_out(name):
-    return int(name.split("_")[-1]) % 4 == 0
+    """Every 4th photo by its number (IMG_2640 -> 2640) is kept for testing; a name with no number by its hash."""
+    import re, zlib
+    m = re.search(r"(\d+)$", name)
+    return (int(m.group(1)) if m else zlib.crc32(name.encode())) % 4 == 0
 
 
 def crop_example(im, pt, unit, rng):
@@ -199,14 +207,22 @@ def test():
                 bx = r["bboxes"][0]
                 px, py = int(x0) + (bx[0] + bx[2]) / 2, int(y0) + (bx[1] + bx[3]) / 2
                 if kind == "wire":
-                    h = m["half"][max(0, min(len(m["half"]) - 1, int(py)))]
-                    reads.append(m["col"][h or 0][max(0, min(len(m["col"][0]) - 1, int(px)))])
+                    reads.append((px, py))  # scored by the hole pointed at (code's numbering can be 10 off)
                 else:
                     names = [(k, v) for k, vs in m["pins"].items() for v in vs]
                     reads.append(min(names, key=lambda kv: math.dist(kv[1], (px, py)))[0])
             secs = time.time() - t
+            targets = {s[5]: s[1] for s in samples() if s[4] == n}
             for truth in m["truth"]:
                 res[kind][1] += 1
+                if kind == "wire":
+                    tx, ty = targets.get(truth, (None, None))
+                    ok = tx is not None and any(abs(px - tx) < 0.5 * unit and abs(py - ty) < 3 * unit for px, py in reads)
+                    reads_shown = [round((px - tx) / unit, 1) for px, _ in reads] if tx is not None else reads
+                    print(kind, n, "truth", truth, "| holes off (columns):", reads_shown, "ok" if ok else "BAD", flush=True)
+                    res[kind][0] += ok
+                    rows.append({"kind": kind, "photo": n, "truth": truth, "off": reads_shown, "right": ok})
+                    continue
                 ok = str(truth).upper().lstrip("D~") in [str(x).upper().lstrip("D~") for x in reads]
                 res[kind][0] += ok
                 rows.append({"kind": kind, "photo": n, "truth": truth, "read": reads, "right": ok, "seconds": round(secs, 2)})

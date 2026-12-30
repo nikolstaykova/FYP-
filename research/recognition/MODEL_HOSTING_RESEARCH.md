@@ -260,3 +260,23 @@ never saw.
 3/4 from 6 training LEDs, about 3 s a pair, free. The API models get 10/10 (Opus 5.6, Astra, Argon), so with more
 LED photos (about 40-60 pairs) it should be worth training again. As the step check's LED reader it would also get
 code's rule (LED legs are 1-4 columns apart).
+
+### New wire photos, and a numbering bug they found (30 December)
+
+The learner took and labelled 39 new board-wire photos (`label_clicks.py board`), so there are now 61 labelled
+board-wire photos; code straightened 58 of them.
+- On 51 of 58 the click lands on the typed column.
+- On 3 it lands one column off (the click on the connector).
+- On 4 (IMG_3375, 3379, 3398, 3399) **code's column numbers are exactly 10 off**. Checked by eye against the printed
+  numbers: the learner's typed numbers are right.
+
+**The cause.** In those photos one end of the board is outside the picture. Code counts columns from the board's
+end, then checks itself against the printed numbers (`printed_shift`). That check only measures a shift modulo 5,
+since the numbers are printed every 5, so a count 10 off passes it.
+
+**This affects the step check too**: a learner's photo that cuts off the board's end could be numbered 5 or 10 off.
+A fix to do: read the printed digits themselves near the parts, for example with Florence-2's OCR or the model, to
+anchor the count.
+
+For training, the target is the typed column's hole near the click, or the click itself where code's numbering
+disagrees by more than 1.5 columns. The test scores whether the model pointed at the right hole, not code's number.
