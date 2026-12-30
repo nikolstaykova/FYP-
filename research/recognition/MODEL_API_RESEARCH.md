@@ -1,4 +1,4 @@
-# Which model for which job: every test, the results, and the choice (December 2026)
+# Model API research: Claude, GPT and Gemini, every test and which model does what (December 2026)
 
 One place for the model tests run from 3 to 30 December 2026: what each test checks, how every model did, which
 model is best overall, and which model each learner's key uses, with the reasons. The detail behind each number is in

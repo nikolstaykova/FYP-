@@ -1,4 +1,4 @@
-# Our own model: which open vision model to host, run and train (research, 30 December 2026)
+# Model hosting research: which open vision model we host, run and train (30 December 2026)
 
 **The question.** We want our own hosted model as the "use ours" option, so a learner without a key can use the app.
 It must be accurate and give fast answers, and it must be open (weights we can download, run and fine-tune on our
@@ -13,7 +13,7 @@ Our priorities, in order:
 
 ## Where we start from
 
-The best hosted models on our tests (`MODEL_RESULTS.md`):
+The best hosted models on our tests (`MODEL_API_RESEARCH.md`):
 
 | Model | Arduino pins (43) | LED legs (10) | Real steps (of 18) | Wait a step |
 |---|---|---|---|---|
