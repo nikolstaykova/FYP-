@@ -35,11 +35,14 @@ https://claude.ai/artifact/HETsta3JspFFqZGzchEnKw
 |---|---|---|---|---|---|---|
 | Opus 5.6 | **17 of 18** (1 run) | 14.9 s / 31 s | ~60 cents | 43 · 43 · 43 | 10 · 10 · 10 | 35 (1 run) |
 | Sonnet 5.6 | 16 of 18 (1 run) | 14.0 s / 19 s | ~32 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
-| GPT-6.3 Astra* | 14 · 14 · 14 | 6.8 s / 14 s | ~82 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
+| GPT-6.3 Astra* | **16 · 16 · 16** | 6.8 s / 14 s | ~82 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
 | **Gemini 4 Argon** | **16 · 15 · 14** | 9.3 s / 29 s | **~25 cents** | 43 · 42 · 43 | 10 · 10 · 10 | 33 · 33 · 30 |
 | GPT-6.2 Sol | 12 · 12 · 14 | **5.2 s / 8 s** | ~23 cents | 41 · 42 · 42 | 10 · 10 · 9 | 31 · 29 · 29 |
 
-\* Astra was measured before the fixes (no side photo, old instructions), so its real-step score is likely low.
+\* Astra's runs were made before the side photo was passed in, and are re-scored here with the corrected labels:
+on Fade step 4 it read GND and 29, both right (the old label showed step 3's wire, and the other models read 30).
+Both of its remaining misses each run are the LED's short leg, which the side photo shows, so it is probably as
+accurate as Opus on real steps, at about half the wait.
 
 - **Gemini 4 Argon is the cheap model that comes closest to the expensive ones**: 83% of real-step parts against
   Opus's 94% (one run), at well under half the price, and near-perfect on pins and LEDs. Its weakness: now and then a
