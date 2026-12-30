@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'client_stub.dart' if (dart.library.io) 'client_io.dart';
+import 'parts/part_screen.dart';
 import 'pip/pip.dart';
 import 'screens/connect.dart';
 import 'screens/home.dart';
@@ -29,6 +30,9 @@ class PartsQuestApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         // the profile is set up once (name, level, Pip's voice, plan); then Home, and Profile to change it
-        home: !Api.instance.ready ? const ConnectScreen() : Pip.profileDone ? const HomeScreen() : const ProfileSetupScreen(),
+        // ?part=led opens the part explainer straight away (to look at a part's 3D model)
+        home: Uri.base.queryParameters['part'] != null
+            ? PartScreen(name: Uri.base.queryParameters['part']!, lesson: Uri.base.queryParameters['lesson'])
+            : !Api.instance.ready ? const ConnectScreen() : Pip.profileDone ? const HomeScreen() : const ProfileSetupScreen(),
       );
 }

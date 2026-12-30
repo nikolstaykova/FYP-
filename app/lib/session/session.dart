@@ -21,6 +21,7 @@ import '../pip/summary.dart';
 import '../screens/capture.dart';
 import '../screens/check.dart';
 import '../screens/gather.dart';
+import '../parts/part_screen.dart';
 import '../progress.dart';
 import '../theme.dart';
 import '../widgets/bouncy.dart';
@@ -386,6 +387,20 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
             'note': 'step_their_way has THEIR columns and parts: say those numbers exactly; never work out a column '
                 'yourself and never call use_column for a column the check or this text already gives'
         };
+      case 'explain_part':
+        // the part explainer opens over whatever is on screen; Pip gets the facts and explains simply
+        final name = '${args['name'] ?? ''}'.trim();
+        if (name.isEmpty) return {'error': 'say which part'};
+        Map<String, dynamic>? facts;
+        try {
+          final r = await _api.lookup(s.id, 'part_info', {'name': name});
+          final found = (r is Map ? r['found'] : null) as List?;
+          if (found != null && found.isNotEmpty) facts = Map<String, dynamic>.from(found.first as Map);
+        } catch (_) {}
+        _openPart(name, facts);
+        return {'screen': 'the part explainer is open: a 3D $name they can turn, its pieces labelled',
+          'facts': facts ?? 'no card for it in this lesson: explain from what you know',
+          'now': 'explain simply in two or three sentences: what it is for, how to use it, anything special'};
       case 'lesson_info' || 'step_info' || 'part_info':
         try {
           final r = await _api.lookup(s.id, name, args);
@@ -1537,9 +1552,17 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
           else
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final p in st.parts)
-                Chip(
-                  avatar: p.colour == null ? null : CircleAvatar(backgroundColor: Pq.brick(p.colour)),
+                // tap a part: the explainer opens and Pip explains it
+                ActionChip(
+                  avatar: p.colour == null ? const Icon(Icons.view_in_ar_rounded, size: 16, color: Pq.blue)
+                      : CircleAvatar(backgroundColor: Pq.brick(p.colour)),
                   label: Text('${p.count > 1 ? '${p.count}× ' : ''}${p.what}'),
+                  backgroundColor: Pq.card,
+                  onPressed: () {
+                    _openPart(p.what);
+                    _tell('(The learner opened the part explainer for "${p.what}": a 3D model they can turn is on the '
+                        'screen. Explain simply in two or three sentences what it is for, how to use it and anything special.)');
+                  },
                 ),
             ]),
         ],
@@ -1694,6 +1717,17 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
         ),
       ),
     ]);
+  }
+
+  bool _partOpen = false;
+
+  /// The part explainer over whatever is on screen (Pip's explain_part, or a tapped part).
+  void _openPart(String name, [Map<String, dynamic>? facts]) {
+    if (!mounted || _partOpen) return;
+    _partOpen = true;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => PartScreen(name: name, lesson: s.id, pip: pip, info: facts)))
+        .whenComplete(() => _partOpen = false);
   }
 
   /// What Pip is saying now (its last line), for the bubble on a build step.

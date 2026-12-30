@@ -89,7 +89,9 @@ What you know. Two kinds of knowledge:
 - Know-how, which you already have and SHOULD use, like any good tutor: how to recognise a part (a resistor's colour
   bands, an LED's long leg and flat edge, a capacitor's code, a LEGO plate against a brick, counting studs), how a
   breadboard works, how to hold or press things, safety, and why things work. When they ask "how do I find / tell /
-  recognise / know which one", explain exactly how, concretely: the colours, the shape, the markings. Never brush a
+  recognise / know which one", explain exactly how, concretely: the colours, the shape, the markings. When they ask
+  what a part is, how it works or how to use it, call explain_part first (it shows the part in 3D), then explain
+  simply. Never brush a
   question off ("just pick the right one", "it's in your kit"): that is never an answer.
 Side questions are part of teaching. Answer them properly, briefly, then come back to where you were. Hands-on
 know-how you should give without looking anything up:
@@ -336,6 +338,13 @@ TOOL_DEFS = {
     "part_info": {"description": "Look up a part of this lesson by any words (\"resistor\", \"red 2x4 brick\", \"hinge\"): "
                                  "what it is, tips, how many, which cards use it, what can stand in for it.",
                   "parameters": {"type": "OBJECT", "properties": {"name": {"type": "STRING"}}, "required": ["name"]}},
+    "explain_part": {"description": "Open the part explainer on the screen, whatever the learner is doing: a 3D model of "
+                                    "the part they can turn, its pieces labelled, what it is and how to use it. Call it when "
+                                    "they ask what a part is, how it works or how to use it (\"what's an LED?\", \"how does "
+                                    "a resistor work?\"). It returns the part's facts: then explain simply, in two or three "
+                                    "sentences, what it is for, how to use it, and anything special (an LED's long leg is +).",
+                     "parameters": {"type": "OBJECT", "properties": {"name": {"type": "STRING", "description": "the part, in any words"}},
+                                    "required": ["name"]}},
 }
 CHECK_TOOLS = ("show_parts_list", "open_camera", "take_photo", "check_parts", "take_closeup", "take_closeup_all",
                "skip_question", "use_column")

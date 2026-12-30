@@ -340,3 +340,8 @@ class Scene3dPainter extends CustomPainter {
   @override
   bool shouldRepaint(Scene3dPainter old) => old.u != u || old.flash != flash || old.phone != phone;
 }
+
+/// The shape helpers for other 3D views (the part explainer).
+List<Face3> box3(V3 c, double sx, double sy, double sz, Color colour, {Color? top}) => _box(c, sx, sy, sz, colour, top: top);
+List<Face3> cyl3(V3 a, V3 axis, double length, double rad, Color colour, {int n = 10, double capR = -1}) =>
+    _cyl(a, axis, length, rad, colour, n: n, capR: capR);
