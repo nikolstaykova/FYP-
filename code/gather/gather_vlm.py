@@ -195,6 +195,11 @@ def ask_openrouter(model, images, text, max_tokens=16000):
                  "seconds": round(secs, 1)}, secs
 
 
+# 30 Dec 2026: three runs each, Opus 5.6 and Sonnet 5.6 both 43/43 pins and 10/10 LED legs every time
+STEP_MODEL = "claude-opus-5-6"
+BACKUP = {"claude-opus-5-6": "claude-sonnet-5-6"}
+
+
 def ask(model, images, text, max_tokens=16000, effort="low"):
     """images: (bytes, media type) pairs, numbered "Photo 1", "Photo 2"... in the order given.
     Returns (answer text, usage with cost, seconds). A model named kimi-... goes to Moonshot (ask_kimi), qwen-... to
@@ -211,8 +216,20 @@ def ask(model, images, text, max_tokens=16000, effort="low"):
                     {"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(b).decode()}}]
     content.append({"type": "text", "text": text})
     t0 = time.perf_counter()
-    r = client().messages.create(model=model, max_tokens=max_tokens, output_config={"effort": effort},
-                                 messages=[{"role": "user", "content": content}])
+    try:
+        r = client().messages.create(model=model, max_tokens=max_tokens, output_config={"effort": effort},
+                                     messages=[{"role": "user", "content": content}])
+    except Exception as e:
+        # busy, down or unreachable: the same question to the backup model (Opus 5.6 -> Sonnet 5.6, as accurate on
+        # the step-check tests, 30 Dec). A bad request (our mistake) is not retried.
+        backup = BACKUP.get(model)
+        status = getattr(e, "status_code", None)
+        if not backup or (status is not None and status < 500 and status != 429):
+            raise
+        print(f"{model} failed ({status or type(e).__name__}): asking {backup}")
+        model = backup
+        r = client().messages.create(model=model, max_tokens=max_tokens, output_config={"effort": effort},
+                                     messages=[{"role": "user", "content": content}])
     secs = time.perf_counter() - t0
     out = "".join(b.text for b in r.content if b.type == "text")
     tin, tout = r.usage.input_tokens, r.usage.output_tokens

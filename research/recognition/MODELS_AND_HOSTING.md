@@ -14,6 +14,9 @@ Qwen on the labelled photos) and `PHOTO_TUNING.md` (sections 20-24).
 
 ## 1. Which model is used where now
 
+(Updated 30 Dec: the step check and the LED side photo moved from Opus 5.5 to Opus 5.6 with Sonnet 5.6 as backup.
+The other jobs that use Opus still use Opus 5.5 until they are tested on 5.6.)
+
 | Task | Model | Where in the code | How it performs (measured) |
 |---|---|---|---|
 | **Parts check, first look** (what is on the table) | Claude **Haiku** | `gather/gather_flow.py` FIRST | about 6.5 s a look; Haiku names the parts well, reads resistor bands poorly |
@@ -21,9 +24,9 @@ Qwen on the labelled photos) and `PHOTO_TUNING.md` (sections 20-24).
 | **Parts close-up** (a question the check asked) | **Haiku**, then **Opus** once if still unsure | `gather/gather_flow.py`, server `answer_closeup` | 5-12 s Haiku, 3-4 s Opus |
 | **LEGO piece cards** | **Haiku**, **Opus** once | `gather/gather.py` CARD_FIRST / CARD_SECOND | |
 | **A board the database lacks** (describe its pins) | **Opus** | `gather/gather.py` DESCRIBER | |
-| **Step check** (is each leg and wire in the right place) | **Opus** (code's geometry first) | `validator/arduino.py` FIRST | 7-14 s; wires 14/14, Arduino pins 43/43 (labels on the openings), LED legs 10/10 with the side photo |
+| **Step check** (is each leg and wire in the right place) | **Opus 5.6**, **Sonnet 5.6** when Opus is busy or down (code's geometry first; one small question per part, all at once) | `validator/arduino.py` FIRST, `gather_vlm.BACKUP` | from 30 Dec: about 15 s a real step on average (was 18-20 s); pins 43/43 and LED legs 10/10 in every run, wires 12-13/14, 70% of real-step parts (section 8) |
 | **Finding the board and Arduino in a step photo** | **Haiku** (only when code cannot) | `validator/arduino.py` FINDER, `gather_vlm.zoom` | about 6 s; skipped when code finds both (2 Dec) |
-| **The LED's legs from the side photo** | **Opus** | `validator/led_side.py` | 10/10, about 6 s (runs alongside the main read) |
+| **The LED's legs from the side photo** | **Opus 5.6** (backup Sonnet 5.6) | `validator/led_side.py` | 10/10 in three runs, about 6 s (runs alongside the main read) |
 | **A new board's reference from the web** | **Opus** | `validator/board_ref_web.py` | every pin within 0.22 of an opening on 5 boards |
 | **Pip, the voice tutor** | Google **Gemini Live** (speech to speech) | `tutor/live.py` MODEL | capped at €4 a lesson |
 | **Pip's free mode, and its "look" tool** | **Haiku** | `tutor/live.py` | |
@@ -186,3 +189,46 @@ from photo to verdict (`research/recognition/step_replay.py --model <model>`).
 
 The benchmark sets after the change (they share the step check's instructions, shortened "why"): pins 43/43 in all
 three runs for both; wires Opus 13, 12, 13 and Sonnet 13, 12, 12 of 14 (before: 12-13). No drop anywhere.
+
+
+## 8. Anthropic: what was decided, and why (30 Dec 2026)
+
+**In the app now:** the step check and the LED side photo use **Claude Opus 5.6**. If a request to Opus fails because
+it is busy, down or rate-limited (an error 429 or 5xx, or no connection), the same question goes to **Claude Sonnet 5.6**
+at once (`gather_vlm.BACKUP`). A bad request (our mistake) is not retried. Tested: an Opus "overloaded" error is
+answered by Sonnet.
+
+**How the models compare** (each test three times; a model must be right every run, not once):
+
+| | Opus 5.6 | Sonnet 5.6 | Fable 5.2 | Haiku 5.5 | Opus 5.5 (before) |
+|---|---|---|---|---|---|
+| Arduino pins (43) | 43 · 43 · 43, and 43 · 43 · 43 after the change | the same | 38 · 40 · 41 | 33 (one run) | 43 (Nov) |
+| LED legs (10) | 10 · 10 · 10 | 10 · 10 · 10 | 10 · 9 · 10 | 9 (one run) | 10 (Nov) |
+| Wires (14, after the geometry fix) | 12 · 13 · 13; 13 · 12 · 13 | 12 · 12 · 13; 13 · 12 · 12 | 13 · 12 · 12 | 13 · 12 · 14 | 11-12 |
+| Real steps (10, labelled), per part | 70%, 14.8 s a step | 70%, 13.2 s a step | (one question: 10/16, 21 s) | - | (one question: 12/18, 17.7 s) |
+| Seconds per answer (pins) | ~9.4 | ~10 | ~7.7 | ~12 | ~11 |
+| Price per 1M tokens in / out | $4 / $20 | $2 / $10 | $8 / $40 | $0.10 / $0.50 | $4 / $20 |
+
+- **Opus 5.6 and Sonnet 5.6 are equally accurate** on everything measured and never varied between runs on pins
+  and LEDs. Opus 5.6 is the main model (the learner's choice); Sonnet 5.6 is the backup, about 1.6 s faster a step
+  and half the price, so it is also the first choice for a learner's own Claude key.
+- **Fable 5.2 is the fastest per answer but misses 2-5 pins every run** (one socket off), so not for checking.
+- **Haiku stays on the quick jobs** (the first look at the parts, finding the board), not on "exactly where".
+
+**What else changed on 30 Dec:**
+1. **The wire-set drop was not a regression** in the models (section 6): one overconfident geometry column (fixed:
+   code is sure only when the pin end and base are both well inside one column; sure ends 7 right, 0 wrong) and the
+   test scoring a bare board's halves one way only (fixed: either way round).
+2. **The wait is the model's hidden thinking** (about 1,650 of 1,800 tokens on a hard step; it cannot be turned off,
+   "low" is the least effort). One small question per part, all at the same time, each with only its own close-ups,
+   made a step 3.5-4.6 s faster and no less accurate (section 7).
+3. **A whole-step test on real photos:** `step_label_page.py` (the learner corrects what the check read, 10 photos)
+   and `step_replay.py --model <model>` (photo to verdict, timed). Labels in `data/step_labels/` (git-ignored).
+
+**Still weak (about 30% of real-step parts):** an LED leg hidden under its body when there is no side photo (the
+model rightly says it cannot see it), a pin one socket off, and a few wrong answers given as sure (GND read as 10,
+9 as GND, an LED leg 6 columns off): the worst kind, since a sure answer is not asked about. Next: why those are
+sure, and code finding what is new since the last photo, so the model only confirms.
+
+**Not yet moved to 5.6:** the parts describer, the parts close-up's second look, the resistor bands' second look and a
+new board's reference from the web still use Opus 5.5, until tested on 5.6.

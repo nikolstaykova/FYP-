@@ -15,7 +15,7 @@ import threading
 from gather.gather_vlm import ask
 from validator import board, geometry as G
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-opus-5-6"  # backup Sonnet 5.6: gather_vlm.BACKUP
 CELL = 40
 _lock = threading.Lock()  # geometry seeds OpenCV's random generator: one photo at a time
 
