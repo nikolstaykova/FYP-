@@ -462,7 +462,7 @@ def read_ends(photo_path):
         col = cols.get("base", cols["centre"])
         half = ("bottom" if k == 0 else "top") if info["upside_down"] else ("top" if k == 0 else "bottom")
         big = c["area"] >= 1.0 * info["cell"] ** 2  # a connector is at least a cell; smaller dark blobs are shadows
-        out.append({"column": col, "half": half, "sure": big and len(vals) == 3 and len(set(vals)) == 1,
+        out.append({"column": col, "half": half, "sure": big and len(vals) == 3 and len(set(vals)) == 1 and _inside(c, info),
                     "candidates": sorted(set(vals)), "at": c["centre"], "upper": k == 0})
     return out, info
 
@@ -635,6 +635,24 @@ def analyse(photo_path, cell=30, closeup_cell=56, around=None, orient=None):
     return out
 
 
+SURE_INSIDE = 0.4  # how far from its column's middle (in columns) the pin end and the base may be, to be sure
+
+
+def _inside(c, info):
+    """The connector's end away from the wire and its base both well inside one column (not near the line between two):
+    30 Dec, on the labelled wire photos the one sure-but-wrong end (IMG_2640: 46 for 45) had its far end 0.43 from the
+    middle; the right ones were up to 0.46 on one point but never both points past 0.4 together with a wrong column.
+    Nine sure ends in all: a cautious rule (an end it leaves out goes to the model)."""
+    for key in ("far", "base"):
+        pt = c.get(key)
+        if pt is None:
+            return False
+        x = info["idx_of"](pt[0])
+        if abs(x - round(x)) > SURE_INSIDE:
+            return False
+    return True
+
+
 def _ends(flat, info, shift):
     out = []
     for c in connectors(flat, info):
@@ -645,5 +663,6 @@ def _ends(flat, info, shift):
         big = c["area"] >= 1.0 * info["cell"] ** 2
         half = ("bottom" if k == 0 else "top") if info["upside_down"] else ("top" if k == 0 else "bottom")
         out.append({"column": cols.get("base", cols["centre"]), "half": half,
-                    "sure": big and len(vals) == 3 and len(set(vals)) == 1, "candidates": sorted(set(vals))})
+                    "sure": big and len(vals) == 3 and len(set(vals)) == 1 and _inside(c, info),
+                    "candidates": sorted(set(vals))})
     return out

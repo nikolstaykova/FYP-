@@ -230,7 +230,11 @@ def one(name, lab, model, out_dir, raw=False, hybrid=False, combo=False, geo=Fal
     col = lambda x: int(x[1:-1]) if x[1:-1].isdigit() else None
     # only the ends the learner labelled count (a photo may have more wires than were labelled); the column is the
     # main score, the half separately (an upside-down board makes "top"/"bottom" ambiguous)
-    hits = sum(1 for w in want if w in got)
+    # the board is printed the same both ways round, so on a bare board "top" is a convention: the halves count as
+    # right if they all match the label, or all match it swapped (30 Dec: since 18 Nov a bare board is turned so the
+    # half with the parts is on top; labels made before read the other way)
+    swap = lambda x: x[:-1] + {"t": "b", "b": "t"}.get(x[-1], x[-1]) if x.startswith("c") else x
+    hits = max(sum(1 for w in want if w in got), sum(1 for w in want if swap(w) in got))
     col_hits = sum(1 for w in want if any(col(g) == col(w) for g in got))
     near = sum(1 for w in want if not any(col(g) == col(w) for g in got)
                and any(col(g) is not None and col(w) is not None and abs(col(g) - col(w)) == 1 for g in got))
