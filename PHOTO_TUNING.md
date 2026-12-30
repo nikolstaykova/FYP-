@@ -843,3 +843,33 @@ The times were measured with nine runs at once on the plan (they queue), so they
 their own, qwen3.8-max still took 26-28 s. Accuracy decides it anyway: every Qwen model is well behind Opus (and
 behind Kimi), the pins often several sockets off. Not used. The faster way stays: less for the model to read per
 check (code finding what is new since the last photo; shorter answers).
+
+## 25. The step check's rules changed on 30 December (speed and accuracy)
+
+What changed in the step check itself (`code/validator/`, `code/gather/gather_vlm.py`), what each is for, and what
+it did. Measured on 10 real step photos labelled by the learner (`research/recognition/step_replay.py`), and on the
+labelled pin, LED and wire sets.
+
+| # | Rule | Where | For | Effect |
+|---|---|---|---|---|
+| 1 | **One small question per part, all at once.** Each part is asked on its own, with only its own close-ups (a board part: the numbered board; an Arduino pin: the numbered Arduino). A part's legs stay in one question. `PINPOINT_ONE_LOOK=1` goes back to one question for everything | `arduino.look` (`SPLIT`) | speed | the wait is the model's hidden thinking, which cannot be turned off; a smaller question thinks less: **3.5-4.6 s faster a step** (Opus 5.6: 20.4 to ~14.8 s on average), no less accurate (3 runs each) |
+| 2 | **Second look per part.** A part the model is unsure of is asked again on its own | `arduino.check` | speed | a second look is one small question, not the whole step again |
+| 3 | **Opus 5.6 checks; Sonnet 5.6 answers when Opus is busy, down or rate-limited** (429, 5xx, no connection) | `gather_vlm.BACKUP`, `arduino.FIRST/SECOND`, `led_side.MODEL` | reliability | tested: an "overloaded" Opus is answered by Sonnet |
+| 4 | **The model is read when a question is asked**, not fixed when the code loads (`look(model=None)`) | `arduino.look` | correctness of tests | before, a test naming another model still asked Opus 5.6 for the main read |
+| 5 | **The "why" for an unsure answer is at most 10 words** (was 15) | `arduino.LOOK` | speed | a shorter answer to write |
+| 6 | **Code is sure of a wire end only when the connector's pin end and base are both well inside one column** (within 0.4 of a column's middle) | `geometry._inside`, `SURE_INSIDE` | accuracy | the one sure-but-wrong end (IMG_2640, 46 for 45) now goes to the model: sure ends 7 right, 0 wrong |
+| 7 | **Column numbering checked against the printed numbers' shapes.** The printed numbers are compared with saved examples of this board's numbers, so a count 5 or 10 off is caught; one correction for both halves (they count opposite ways), at most 10 | `geometry.digit_shift`, `printed_shift`, examples in `data/board_refs/breadboard_digits.npz` (git-ignored: from learner photos) | accuracy | photos with an end of the board outside the picture were numbered 10 off: **58/58 numbered right, was 54/58** |
+| 8 | **The instructions no longer suggest the lesson's column.** They say the step's numbers are only the lesson's suggestion, and to read where each part really is | `arduino.prompt`, `arduino.LOOK` | accuracy | GPT-6.2 Sol had copied the suggested column (12 for a wire in 25); with this and rule 9, real-step parts right went up for every model (Argon 10-13 to 14-16 of 18, Opus to 17) |
+
+And in the tests only (not the app):
+
+| # | Fix | Where | Why |
+|---|---|---|---|
+| 9 | The LED side photo is passed in as a list, as the app sends it | `step_replay.py` | it was passed as one file name, so the side-photo reader got nothing and every model "could not see" the hidden LED leg |
+| 10 | A part's two board legs count in either order | `step_replay.py`, `fair_rescore.py` | a resistor goes either way round |
+| 11 | The wire test scores a bare board's halves either way round | `wire_board_eval.py` | the board is printed the same both ways |
+| 12 | One wrong label corrected: Fade step 4 is GND and column 29 (it showed step 3's wire) | `data/step_labels/` | the models were marked wrong for reading the right wire |
+
+**Speed now**, real steps with every rule above (average wait a step / slowest): GPT-6.2 Sol 5.2 / 8 s; GPT-6.3 Astra
+~6.8 / 14 s; Gemini 4 Argon 9.3 / 29 s; Sonnet 5.6 14.0 / 19 s; Opus 5.6 14.9 / 31 s. All models, all tests and the
+price: `research/recognition/MODEL_API_RESEARCH.md`.
