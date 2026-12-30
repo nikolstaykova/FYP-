@@ -29,7 +29,10 @@ def convert(d):
     for f in sorted(inbox.iterdir()):
         if f.suffix.lower() not in (".heic", ".jpg", ".jpeg", ".png"):
             continue
-        out = d / f"{f.stem}.jpg"
+        if f.stat().st_size < 20_000:  # a placeholder (a photo still in iCloud, dragged from Photos): not an image
+            print("not a photo (a placeholder, still in iCloud?):", f.name)
+            continue
+        out = d / (f.stem.replace(" ", "_") + ".jpg")  # no spaces: the page loads the photo by its name
         if out.exists():
             continue
         # sips (built into macOS) writes the JPEG the right way up

@@ -242,3 +242,21 @@ memory.
 3. Train longer (the loss was still falling), and Florence-2 large on a rented GPU.
 4. Put it in the step check as the first reader, with the big model asked only when Florence-2 and code disagree;
    then score it on the real steps.
+
+### LED legs from both photos (30 December, `florence_led.py`)
+
+Both photos straightened onto the board by code. The untrained Florence-2 finds the LED's body from above. The
+trained one points at both leg holes in a close-up around it, in each photo, and code reads the columns. The answer
+uses the side photo when it gives two legs. Trained on 6 LEDs (12 photos), 800 steps, 16 minutes; tested on 4 LEDs it
+never saw.
+
+| LED (unseen) | Legs | From above | From the side | Answer | Time |
+|---|---|---|---|---|---|
+| IMG_2890 | 10, 14 | 10, 14 | 10, 14 | **right** | 3.7 s |
+| IMG_2896 | 41, 44 | 41, 44 | 41, 44 | **right** | 2.6 s |
+| IMG_2903 | 30, 33 | 27, 30 | 30, 33 | **right** (the side photo fixed it) | 2.8 s |
+| IMG_2909 | 29, 33 | 29, 32 | 28, 32 | wrong (one leg one column off in each) | 2.6 s |
+
+3/4 from 6 training LEDs, about 3 s a pair, free. The API models get 10/10 (Opus 5.6, Astra, Argon), so with more
+LED photos (about 40-60 pairs) it should be worth training again. As the step check's LED reader it would also get
+code's rule (LED legs are 1-4 columns apart).
