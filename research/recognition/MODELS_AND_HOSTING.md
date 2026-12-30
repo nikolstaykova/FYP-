@@ -1,5 +1,7 @@
 # Models and hosting: what runs where, and how to serve many learners (30 December 2026)
 
+(Summary of every model test and the choice per key: `MODEL_RESULTS.md`.)
+
 What the learner asked: should we host our own model, which one, and pay for a subscription? Price is not the only
 concern. In order of importance:
 

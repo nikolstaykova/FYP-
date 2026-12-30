@@ -1,0 +1,156 @@
+# Which model for which job: every test, the results, and the choice (December 2026)
+
+One place for the model tests run from 3 to 30 December 2026: what each test checks, how every model did, which
+model is best overall, and which model each learner's key uses, with the reasons. The detail behind each number is in
+`MODELS_AND_HOSTING.md` (sections 6-11), `MODEL_COMPARISON.md` (Kimi, Qwen) and `PHOTO_TUNING.md` (sections 22-24).
+
+## What matters, in order (the learner's priorities)
+
+1. **Many learners at once.**
+2. **Speed: as close to real time as possible.** A model that is slow is dropped, however accurate.
+3. **Accuracy, run after run.** A model must be right every time, not once: the Claude models were run three times;
+   the others once, for orientation.
+4. **Price.**
+
+## The tests
+
+| Test | What it checks | Size | How to run |
+|---|---|---|---|
+| **Arduino pins** | which pin socket a wire is in, from the header close-up (code labels each opening) | 43 clicked pins | `arduino_pin_eval2.py --rule new --model <m>` |
+| **LED legs** | which two columns an LED's legs go into, from a photo from above and one from the side | 10 pairs | `led_pair_model.py --model=<m>` |
+| **Wire ends** | which column each wire end is in on a bare board (code's geometry first, the model where code is unsure) | 14 photos | `wire_board_eval.py --geometry-first --model <m>` |
+| **Real steps** | a whole step check, photo to verdict, on the learner's own lesson photos (Blink, Fade, 7-segment), scored against the learner's labels, timed | 10 steps, 18 parts | `step_replay.py --model <m>` |
+| **Parts first look** | which lesson parts are in photos of whole kits (have / missing / check), each counted once | 9 kit photos, 50 parts | `kit_test.py --model <m>` |
+| One-photo speed | one simple question about one photo | 1 photo | (smoke test) |
+
+Notes on the tests:
+- **Wire ends could not tell the models apart.** Every model scored 12-14 of 14, and the learner found the
+  photos hard to label (some labels may be wrong). A drop seen on 30 Dec turned out to be in code, not the models:
+  an overconfident geometry column and the test scoring a bare board's halves one way only. Both were fixed.
+- **Real steps is the closest to a learner's experience,** but it is small (18 parts). One part either way is
+  noise.
+- **A bug invalidated the first real-step runs.** Until the fix on 30 Dec, those runs read with Opus 5.6 whatever
+  model was named. Only the re-runs are listed here. Sonnet 5.6, Fable and Haiku have not been re-run on real steps.
+
+## Every model, every test
+
+Per-run scores are separated by "·". The real-step wait is the median per step; the price per lesson counts step
+checks only, for about 7 steps.
+
+### Claude (Anthropic): three runs each
+
+| Model | Arduino pins (43) | LED legs (10) | Wire ends (14, after the fix) | Real steps | Parts first look (50) | Seconds per answer | Price in / out per 1M tokens |
+|---|---|---|---|---|---|---|---|
+| **Opus 5.6** | 43 · 43 · 43, and again 43 · 43 · 43 | 10 · 10 · 10 | 13 · 12 · 13 | **70%** (13, 13, 11 of 17-18) · ~13 s · slowest ~30 s · ~55 cents a lesson | - | ~9.4 | $4 / $20 |
+| **Sonnet 5.6** | 43 · 43 · 43, and again 43 · 43 · 43 | 10 · 10 · 10 | 13 · 12 · 12 | not yet measured | - | ~10 | $2 / $10 |
+| Fable 5.2 | 38 · 40 · 41 | 10 · 9 · 10 | 13 · 12 · 12 | not yet measured | - | **~7.7** | $8 / $40 |
+| **Haiku 5.5** | 33 (one run) | 9 (one run) | 13 · 12 · 14 | - | 40/50 · 9.6 s · 0.15 cents a look | ~12 | $0.10 / $0.50 |
+| Opus 5.5 (before) | 43 (Nov) | 10 (Nov) | 11-12 | - | - | ~11 | $4 / $20 |
+
+### OpenAI (GPT): one run each, through OpenRouter
+
+| Model | Arduino pins | LED legs | Wire ends* | Real steps | Parts first look | One photo |
+|---|---|---|---|---|---|---|
+| **GPT-6.3 Astra** | **43** | 10 | 12 | **14/18** · 6.7 s · slowest 13.5 s · ~80 cents a lesson | - | 5.1 s |
+| **GPT-6.2 Sol** | 41 | 10 | 12 | 12/18 · **5.5 s** · slowest **7.8 s** · ~22 cents a lesson | 45/50 · 22.2 s · 2.4 cents | **1.9 s** |
+| GPT-6 Luna | 28 | 8 | 12 | - | 37/50 · 10.5 s · 0.11 cents | wrong |
+
+### Google (Gemini): one run each, through OpenRouter
+
+| Model | Arduino pins | LED legs | Wire ends* | Real steps | Parts first look | One photo |
+|---|---|---|---|---|---|---|
+| **Gemini 4 Argon** | **43** | 10 | 12 | 13/18 · 7.9 s · slowest 10.1 s · ~22 cents a lesson | - | - |
+| **Gemini 4 Hydrogen** | 42 | 10 | 12 | 12/18 · 11.2 s · slowest 17.4 s · ~17 cents a lesson | **45/50** · 18.8 s · 2.8 cents | 6.0 s |
+| Gemini 3.8 Flash | - | 6 | 13 | - | - | 18.8 s (dropped: too slow) |
+
+\* Measured before the wire fix, when Claude scored 11-13.
+
+### Open models (3-4 December): one run each
+
+| Model | Arduino pins | LED legs | Wire ends | Seconds per answer |
+|---|---|---|---|---|
+| Kimi k3.1-pro (Moonshot) | 35 | 9 | 10 | 20-24 |
+| qwen4-max (Alibaba) | 24 | 7 | 9 | 14-28 |
+| qwen3.8-max | 27 | 6 | 9 | 26-28 |
+| qwen3.8-flash | 11 | 3 | 6 | 15-24 |
+
+All four were less accurate than Claude, and none was faster on the real checks. They were not tested further.
+
+## Which model performs best overall
+
+**For the step check** (the job that matters most: exactly where each part is):
+
+| | Most accurate | Fastest | Best value |
+|---|---|---|---|
+| Model | GPT-6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini 4 Argon (all 43/43 pins, 10/10 LED legs) | GPT-6.2 Sol (5.5 s a step, never above 8 s) | Gemini 4 Argon (all pins, 7.9 s, ~22 cents a lesson) |
+
+- **Best overall: GPT-6.3 Astra.** It was perfect on pins and LED legs, best on real steps (14/18) and
+  second-fastest (6.7 s). It is also the most expensive (~80 cents a lesson).
+- **Best for the price: Gemini 4 Argon.** It was perfect on pins and LED legs, and as good as Opus on real steps.
+  It is about 40% faster than Opus, its slowest step was 10 s, and it costs ~22 cents a lesson.
+- **Fastest: GPT-6.2 Sol.** It is the closest to real time, but it put 2 of 43 pins one socket off.
+- **Most proven: Opus 5.6 and Sonnet 5.6.** They are the only models right on every run of three, but on real steps
+  Opus was the slowest of the finalists (~13 s, up to ~30 s).
+- **Caution:** Astra, Argon and Sol ran once, through OpenRouter. Before relying on them, run them three times
+  each, as for Claude, and time them with a direct Google or OpenAI key.
+
+**For the quick job** (the parts first look):
+- Haiku 5.5 and GPT-6 Luna are the fast, cheap pair: about 10 s and well under 1 cent a look.
+- Gemini 4 Hydrogen and GPT-6.2 Sol name more parts right (45/50 against 37-40), but take about twice as long and
+  cost about 20 times more.
+- No fast Gemini was found for this job.
+
+## The line-up per key (decided 30 December 2026)
+
+| Job | Claude key (and our own hosted option now) | Gemini key | OpenAI key |
+|---|---|---|---|
+| **Step check** | **Opus 5.6** | **Gemini 4 Argon** | **GPT-6.3 Astra** by default; the learner can switch to **GPT-6.2 Sol** in settings |
+| **Backup** (main model busy or down) | Sonnet 5.6 | Gemini 4 Hydrogen | GPT-6.2 Sol |
+| **Quick jobs** (parts first look, finding the board) | Haiku 5.5 | Gemini 4 Hydrogen | GPT-6 Luna |
+| **Pip's voice** | the phone's own speech, with Haiku (Claude has no voice model) | Gemini Live | gpt-realtime-2.1-mini |
+
+### Why
+
+- **Claude: Opus 5.6, backup Sonnet 5.6.**
+  - Both were right on every pin and every LED leg in all three runs, including after the per-part change.
+  - Opus 5.6 is the learner's choice for the main model.
+  - Sonnet 5.6 is just as accurate and half the price, so it is the natural backup.
+  - In the app now: Sonnet answers automatically when Opus is busy, down or rate-limited (tested).
+  - Haiku stays on the quick jobs, because it is fast and cheap. It is not used for "exactly where": it missed 10 of
+    43 pins.
+  - Fable 5.2 is the fastest Claude, but it missed 2-5 pins on every run. Not used.
+- **Gemini: Argon, backup Hydrogen.**
+  - Argon got every pin and LED leg right, and was fast and steady on real steps (never above 10 s).
+  - Hydrogen was close (42/43 pins) and the cheapest, so it is the backup.
+  - Hydrogen is also the most accurate quick model we found (45/50), but it is slower than Haiku.
+  - Gemini Live already runs Pip's voice.
+- **OpenAI: Astra by default, Sol as the cheaper choice.**
+  - Astra was the most accurate on real steps, perfect on pins, and fast.
+  - Sol costs about a quarter as much and is the fastest of all, but less accurate (41/43 pins, 12/18 parts).
+  - So the learner chooses: the settings screen should say "more accurate" against "about a quarter of the price".
+  - Sol is also the backup.
+  - Luna is too inaccurate for checks (28/43 pins), but fast and cheap enough for the parts first look.
+  - Voice: OpenAI's light realtime model. It needs a new connector, since our code only has Gemini Live.
+
+## What the tests also taught us
+
+- **Most of a step check's wait is the model's hidden thinking.** On a hard step, about 1,650 of 1,800 tokens are
+  thinking. Thinking cannot be turned off on the current Claude models, and "low" is the least effort.
+  - Asking one small question per part, all at the same time, made a step 3.5-4.6 s faster on Opus 5.6.
+  - Accuracy stayed the same: 70% of parts, against 66-67% with one question for everything.
+- **About 30% of real-step parts are still read wrong by every model.** The misses:
+  - an LED leg hidden under the LED's body with no side photo;
+  - a pin one socket off;
+  - a few wrong answers given as sure. These are the worst kind, since the check does not ask about them.
+
+  This, not the choice of model, is the next big gain. Code could find what is new since the last photo, so the
+  model only confirms.
+
+## Still to do
+
+1. Run Astra, Argon and Sol three times each, and time them with a direct key (not OpenRouter).
+2. Measure Sonnet 5.6 on the real steps. If it is as fast as Argon or Sol, it could become Claude's main model.
+3. Build the per-key routing and the own-key setting (`MODELS_AND_HOSTING.md` section 5), and the OpenAI voice
+   connector.
+4. Move the other Opus jobs (the parts describer, and the second looks for close-ups and resistors) from 5.5 to 5.6,
+   after testing.
