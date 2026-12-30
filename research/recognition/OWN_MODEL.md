@@ -1,0 +1,140 @@
+# Our own model: which open vision model to host, run and train (research, 30 December 2026)
+
+**The question.** We want our own hosted model as the "use ours" option, so a learner without a key can use the app.
+It must be accurate and give fast answers, and it must be open (weights we can download, run and fine-tune on our
+own photos). Which model, how would we host it, and could training make it as good as Claude, GPT or Gemini at our
+job?
+
+Our priorities, in order:
+1. many learners at once;
+2. speed (as close to real time as possible);
+3. accuracy, run after run;
+4. price.
+
+## Where we start from
+
+The best hosted models on our tests (`MODEL_RESULTS.md`):
+
+| Model | Arduino pins (43) | LED legs (10) | Real steps (of 18) | Wait a step |
+|---|---|---|---|---|
+| GPT-6.3 Astra (3 runs) | 43 · 43 · 43 | 10 · 10 · 10 | 14 · 14 · 14 | ~7 s |
+| Claude Opus 5.6 (3 runs) | 43 · 43 · 43 | 10 · 10 · 10 | 13 · 13 · 11 (of 17) | ~15 s |
+| Gemini 4 Argon (3 runs) | 43 · 42 · 43 | 10 · 10 · 10 | 13 · 10 · 13 | ~8-12 s |
+
+The open or open-ish models tried so far, on 3-4 December (one run each):
+
+| Model | Arduino pins | LED legs | Wire ends | Seconds |
+|---|---|---|---|---|
+| Kimi k3.1-pro | 35 | 9 | 10 / 14 | 20-24 |
+| qwen4-max (Alibaba's API model, not open) | 24 | 7 | 9 / 14 | 14-28 |
+
+None of these was close. An independent general vision benchmark (Roboflow Vision Evals, 23 Dec 2026, low reasoning
+effort) shows the same gap:
+
+| Model | Overall | Time a sample |
+|---|---|---|
+| Claude Opus 5.6 | 80.1% | 8.0 s |
+| GPT-6.3 Astra | 78.5% | 10.8 s |
+| Gemini 4 Carbon | 78.0% | 22.0 s |
+| Claude Sonnet 5.6 | 77.8% | 6.2 s |
+| **The best open model, Qwen4-35B-A3B** | **59.1%** (21st of 56) | - |
+
+So an open model out of the box will be clearly less accurate. The question is whether training on our own job
+closes the gap. Our job is narrow: which column, which pin, which leg. A narrow job is exactly where fine-tuning
+helps most.
+
+## The candidates (open weights, December 2026)
+
+| Model | Maker, date | Size (active per token) | Licence | Fits on | Why consider it |
+|---|---|---|---|---|---|
+| **Qwen4-35B-A3B** | Alibaba, 4 Dec 2026 | 35B (about 3B active, mixture of experts) | **Apache 2.0** (commercial use, self-hosting, fine-tuning) | one 48 GB GPU in FP8 (one 80 GB in BF16) | the best open model on the Roboflow benchmark (59.1%, object detection 50.9 mAP@50); only ~3B active, so fast; images and video in; BF16, FP8 and GGUF versions; the Qwen family is the best supported for fine-tuning (LoRA recipes for boxes, pointing and counting) |
+| Qwen3.8-27B | Alibaba, 14 Aug 2026 | 27.8B (dense) | Apache 2.0 | one 80 GB GPU (56 GB BF16; FP8 less) | the best open model that runs inside Roboflow (43.7 mAP@50); dense, so slower than the 3B-active model |
+| Gemma 4 31B, Gemma 4 26B-A4B | Google, 2026 | 31B dense; 26B (~4B active) | Gemma Terms of Use (not a standard open licence: read before use) | one 48-80 GB GPU | Google's open family; fine-tunable with Hugging Face Transformers; E2B and E4B versions small enough for a phone |
+| Nemotron 3.5 Super VL | NVIDIA, Oct 2026 | 120B (~12B active) | OpenMDW 1.1 (commercial use, fine-tuning, redistribution: check the text) | two or more large GPUs (NVFP4: fewer) | strong at documents and charts; large for our use |
+| Muse Spark Open | Meta, 15 Oct 2026 | 816B (~42B active) | Muse Model License (limited commercial; "Built with Muse Spark Open" in the app) | many GPUs | too big and too restricted for us |
+| Kimi-VL (A3B) | Moonshot | 16B (~3B active) | open | one GPU | the small Kimi; its big brother scored 35/43 pins (not started: `modal_kimi.py`) |
+| Small, task-specific models: Florence-2 (0.2-0.8B, MIT), Moondream2 (1.9B, Apache 2.0), SmolVLM2 (0.3-2.2B), PaliGemma 2 (3B) | various | under 4B | mostly Apache / MIT | a small GPU, or a phone | not for judging a whole step, but easy to train for one narrow job (find a wire's connector, point at its pin end), fast, almost free to run |
+
+**First choice to try: Qwen4-35B-A3B.**
+- It is the most accurate open model we know of.
+- Its licence is the plainest (Apache 2.0).
+- With about 3B parameters working per token it should answer in a second or two on one GPU, which is faster than
+  any hosted model we tested.
+- It is one of the best supported for fine-tuning.
+
+**Second, for speed:** a small model trained for one narrow job, used together with code's geometry. More on this
+below.
+
+## How we would make it good enough: training on our job
+
+An open model will not match Claude or GPT out of the box (59% against 78-80% on general vision). Fine-tuning on our
+own job is the way to close the gap.
+
+1. **What we teach it.** The exact questions the step check asks, with the answer we want:
+   - the numbered board and Arduino close-ups that code already makes;
+   - the per-part question;
+   - the short JSON answer.
+2. **Where the training examples come from.** Ours are far too few today (43 pins, 10 LED pairs, 14 wire photos, 10
+   real steps). We need hundreds, then thousands:
+   - **Learners' step photos** (kept in git-ignored `data/`, and only with permission), labelled by the learner on
+     the labelling page (`step_label_page.py`).
+   - **A teacher model.** GPT-6.3 Astra or Opus 5.6 answers the same questions on unlabelled photos. Its answers
+     become training answers where code's geometry agrees with them. This is called distillation; check each
+     provider's terms on using answers to train another model before doing it.
+   - **More from each photo.** Crops, light changes, the board turned round, and each part asked separately.
+3. **How.** LoRA (a small add-on trained on top of the frozen model; the published recipes use rank 8-64).
+   - One 80 GB GPU should do it in a few hours (an estimate: a few to a few tens of dollars a run on a rented GPU).
+   - The result is a small file loaded on top of the base model.
+4. **How we know it worked.** The same tests as every model: pins (43), LED legs (10), wire ends (14) and real steps.
+   - It should run three times, and stay steady.
+   - It must be scored on photos it never saw in training.
+
+**Code's geometry stays.** Code already straightens the board and numbers the columns. It is sure of a wire end when
+it can see it clearly, and it writes each Arduino pin's name next to its opening. The model only has to say which
+number or name a part is at, and a small trained model can learn that kind of narrow reading well. An end-to-end model
+is not needed.
+
+## How we would host it (from `MODELS_AND_HOSTING.md` section 2)
+
+| Way | Many at once | Speed | Price |
+|---|---|---|---|
+| **Serverless GPU** (Modal, RunPod...), started when a lesson opens | yes: more copies start by themselves | a second or two an answer when warm; a **cold start of about 30 s to 2 min** after idling (start it when a lesson opens, so it is warm by the first check) | pay only while it runs (~$1-4 an hour per GPU) |
+| One GPU always on | as many as one GPU serves at once (about 8-30 requests) | always warm | ~$700-2,500 a month |
+| OpenRouter or another host, per request | yes | depends on them | cheapest to try (Qwen4-35B-A3B: $0.06 / $0.36 per million tokens, about 1/60 of Opus) |
+
+The plan:
+1. Test it through OpenRouter first, without hosting anything.
+2. Host it ourselves only once a trained version passes our tests. A serverless GPU, pre-warmed when a lesson opens,
+   suits our priorities: many learners at once, and fast.
+3. Modal needs a payment method before it will start a GPU (`modal_kimi.py` is ready).
+
+## Plan
+
+| Step | What | Cost | Decides |
+|---|---|---|---|
+| 1 | Run Qwen4-35B-A3B, Qwen3.8-27B, Gemma 4 31B and Nemotron 3.5 Super VL through OpenRouter on our four tests (one run each) | about $1-3 | which base model to train, and how far it is from Astra and Opus |
+| 2 | Collect training examples: learners label their step photos; a teacher model answers more, kept where geometry agrees | the teacher's cost, ~$5-20 | |
+| 3 | LoRA fine-tune the best base model on a rented GPU | ~$10-50 a run | |
+| 4 | Score it three times on photos it never saw | ~$1 | does it match Astra and Opus? |
+| 5 | Host it on a serverless GPU, warmed when a lesson opens; it becomes the "use ours" option | ~$1-4 an hour while used | |
+
+If step 1 shows a base model far behind (like Kimi's 35/43 pins), the faster route is the small, narrow model with
+code's geometry. Train a small model (Florence-2 or PaliGemma 2) only to point at a connector's pin end, and let code
+turn the point into a column or pin.
+
+## Sources
+
+- [Roboflow Vision Evals leaderboard (23 Dec 2026)](https://playground.roboflow.com/evals)
+- [Roboflow object detection leaderboard](https://playground.roboflow.com/evals/object-detection)
+- [Roboflow: best open-source vision language models to run locally](https://roboflow.com/blog/local-vision-language-models)
+- [Alibaba releases open-weight Qwen4-35B-A3B under Apache 2.0](https://letsdatascience.com/news/alibaba-qwen-releases-open-weight-qwen4-35b-a3b-under-apache-dfa38350)
+- [TechNode: Alibaba opens Qwen4 35B A3B](https://technode.com/2026/12/04/alibaba-opens-qwen4-35b-a3b-with-multimodal-input-and-million-token-context/)
+- [LM Studio: Qwen4 35B A3B](https://lmstudio.ai/qwen/qwen4-35b-a3b)
+- [Meta Muse Spark Open (The New Stack)](https://thenewstack.io/meta-muse-spark-open/)
+- [NVIDIA Nemotron 3.5 Super VL (NeMo docs)](https://docs.nvidia.com/nemo/automodel/model-coverage/omni/nvidia/nemotron-3-5-super-vl)
+- [Getting to the Point: pointing improves LVLMs at counting (LoRA on Qwen2.5-VL, Molmo, Gemma)](https://arxiv.org/pdf/2603.21746)
+- [Point, Detect, Count: instruction-tuned VLMs (LoRA, Qwen2.5-VL)](https://arxiv.org/pdf/2505.16647)
+- [FOCUS: in-context object localization (LoRA, Qwen2-VL)](https://arxiv.org/pdf/2605.31145)
+
+Some details come from news coverage, not the model cards: the exact sizes, and the licence terms for Nemotron and
+Muse. Check the model card and licence on Hugging Face before choosing.
