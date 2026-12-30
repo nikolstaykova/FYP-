@@ -181,3 +181,40 @@ What untrained Florence-2 does well: it **finds** the thing (connector, LED body
 free, on a laptop. What it does not do: pick the exact hole. That comes from the box's edge and code's simple rule (the
 end away from the wire). **That is what training should fix**: teach it to point at the pin end and each leg's hole
 itself. The clicked points already exist: 21 wire ends, 43 pin ends, 10 LED pairs.
+
+## Training Florence-2 to point at the pin end (started 30 December 2026)
+
+**The idea.** Untrained, Florence-2 finds each connector, but its box is the whole connector (about three columns),
+so the exact hole was often one off. So the work is split in two:
+1. **Untrained Florence-2 finds the connector**, which already works (21/21 wire connectors found).
+2. **A trained Florence-2 points at the pin end's hole** in a square close-up around that connector.
+
+Code then reads the column (on the straightened board) or the pin name (the nearest pin opening on the straightened
+Arduino).
+
+**Model.** Florence-2 base (0.23B, MIT licence), on the Mac's GPU. The image encoder (90M parameters) stays as it
+is; the part that writes the answer (141M) learns. Training everything does not fit in the Mac's 17 GB of shared
+memory.
+
+**Training data.**
+- The learner's labels:
+  - each wire end's typed column, at the clicked row (3 of the 21 clicks sat on the connector, one column off; the
+    typed column was right);
+  - each Arduino pin's opening, found by code. GND is left out, because it has several openings and which one is
+    not recorded.
+- **Every 4th photo is held out** and never trained on: 44 ends from 44 photos train, the rest test.
+- Each training photo gives many examples: square close-ups 8-14 holes wide, the target anywhere inside, light and
+  contrast changed, half of them mirrored.
+- The answer taught is a small box (±0.3 of a hole) on the target, in Florence-2's own box format.
+
+**Problems met (so the next run does not repeat them).**
+- **Out of memory** when training the whole model four close-ups at a time. Fixed: the image encoder is frozen, and
+  two close-ups go at a time.
+- **Every weight became "nan" after the first update.** The checkpoint loads in half precision (float16), where
+  AdamW's tiny constant (1e-8) rounds to zero. Fixed: load in full precision (`dtype=torch.float32`) for training.
+
+**Run.**
+- 1,500 steps, about 1.3 s a step, about 35 minutes on the laptop.
+- The loss fell from 4.4 to 2.3 in the first 50 steps.
+- Then the test, only on the held-out photos (`florence_train.py test`): the untrained model's connector boxes, the
+  trained model's point inside each one, and code's column or pin, against the labels.

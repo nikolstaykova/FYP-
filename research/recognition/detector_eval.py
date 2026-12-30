@@ -41,7 +41,9 @@ def flats():
         cv2.imwrite(str(WORK / f"{n}.jpg"), flat)
         h, w = flat.shape[:2]
         # each pixel column's board column, for both halves, and which half each pixel row is in
-        meta[n] = {"truth": [e["column"] for e in l["ends"] if e.get("half") in ("t", "b")],
+        ih, iw = info["img"].shape[:2]
+        pts = [G.to_flat(info, e["x"] * iw, e["y"] * ih) for e in l["ends"] if e.get("half") in ("t", "b")]
+        meta[n] = {"truth": [e["column"] for e in l["ends"] if e.get("half") in ("t", "b")], "points": pts,
                    "col": [[G.label(round(info["idx_of"](x)), k, shift) for x in range(w)] for k in (0, 1)],
                    "half": [info["half_of"](y) for y in range(h)]}
     (WORK / "meta.json").write_text(json.dumps(meta))
@@ -64,7 +66,10 @@ def pin_flats():
         if not ov:
             continue
         (out / f"{n}.jpg").write_bytes(ov["flat"])
-        meta[n] = {"truth": [e["pin"] for e in l["ends"] if e.get("pin")], "pins": ov["pins"]}
+        truth = [e["pin"] for e in l["ends"] if e.get("pin")]
+        # the target: the labelled pin's opening (a name with one opening only: GND has several, which one is unknown)
+        pts = [ov["pins"][t][0] for t in truth if len(ov["pins"].get(t, [])) == 1]
+        meta[n] = {"truth": truth, "pins": ov["pins"], "points": pts}
     (out / "meta.json").write_text(json.dumps(meta))
     print(len(meta), "Arduinos straightened of", len([1 for v in lab.values() if not v.get("skip")]))
 
