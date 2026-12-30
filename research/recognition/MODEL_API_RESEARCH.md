@@ -53,6 +53,41 @@ Prices are the step checks of a ~7-step lesson, from each model's first run on n
   lesson, ~9 s a step (one slow step of 29 s).
 - **GPT-6.2 Sol** is the fastest and cheapest, but the least accurate (70% of real-step parts).
 
+## Plans: which model for which plan, and what it costs (proposal, 30 December 2026)
+
+The idea: two paid plans, each built on the models that suit its price.
+
+| Plan | Models | For | Proposed price |
+|---|---|---|---|
+| Free | Gemini (Argon) | trying the app | 3 lessons |
+| **Base** | **Gemini 4 Argon** for the step check, Gemini for the rest (quick jobs, Pip's voice: Gemini Live) | most learners | **€9.99 a month** |
+| **Max** | **GPT-6.3 Astra** for the step check (most accurate on real steps, ~6 s a step) | the best accuracy and the fastest checks | **€24.99 a month** (€19.99 to consider) |
+| Yearly | the same | | two months free |
+
+Why these models: on the fair comparison above, Argon is the best of the cheap models (83% of real-step parts,
+near-perfect pins and LEDs, ~25 cents a lesson). Astra is the most accurate and steadiest on real steps (17/18 every
+run) and among the fastest, but over three times Argon's price (~82 cents a lesson).
+
+**What a subscriber earns us a month** (the profit graph on the page linked above, with inputs to change):
+
+    kept   = price / (1 + VAT) x (1 - app store's cut)
+    cost   = lessons a month x (step checks a lesson x (1 + retakes) + parts check + voice) x euro per dollar
+    profit = subscribers x (kept - cost) - hosting a month
+
+With the starting inputs (10 lessons a learner a month, VAT 23%, app store 15%, retakes +20%, parts check 1 cent, voice
+a guess of 20 cents a lesson, $1 = €0.92, hosting €20 a month):
+
+| Plan | Kept a month | Lessons cost | **Profit a subscriber a month** | Hosting paid from |
+|---|---|---|---|---|
+| Base (€9.99) | ~€6.90 | ~€4.70 | **~€2.20** | ~10 subscribers |
+| Max (€24.99) | ~€17.27 | ~€10.98 | **~€6.28** | ~4 subscribers |
+
+- **Profit depends most on how many lessons a learner does.** At 30 lessons a month both plans lose money on that
+  learner, so a fair-use limit (about 30 lessons, or a cheaper model past 15) matters.
+- **Two inputs are guesses until measured:** Pip's voice cost a lesson (it could be larger than the step checks) and
+  the real lessons a learner does a month (from a small test group).
+- The page with the graphs: https://claude.ai/artifact/HETsta3JspFFqZGzchEnKw
+
 ## What matters, in order (the learner's priorities)
 
 1. **Many learners at once.**
