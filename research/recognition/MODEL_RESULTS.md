@@ -76,6 +76,37 @@ checks only, for about 7 steps.
 
 All four were less accurate than Claude, and none was faster on the real checks. They were not tested further.
 
+## Three runs each: Opus 5.6, GPT-6.3 Astra, Gemini 4 Argon (30 December 2026)
+
+| | **Opus 5.6** (Anthropic) | **GPT-6.3 Astra** (OpenAI) | **Gemini 4 Argon** (Google) |
+|---|---|---|---|
+| Arduino pins (43) | 43 · 43 · 43 | **43 · 43 · 43** | 43 · 42 · 43 |
+| LED legs (10) | 10 · 10 · 10 | 10 · 10 · 10 | 10 · 10 · 10 |
+| Real steps (18 parts) | 13 · 13 · 11 (of 17) | **14 · 14 · 14** | 13 · 10 · 13 |
+| Real steps, worst run | 65% | **78%** | 56% |
+| Average wait a step (per run) | 14.3 · 15.3 · 14.9 s | **7.1 · 6.8 · 6.6 s** | 8.1 · 11.9 · 8.2 s |
+| Slowest step (per run) | 29 · 34 · 31 s | **14 · 13 · 11 s** | 10 · 27 · 11 s |
+| Cost a step (new photos) | ~8 cents | ~12 cents | ~3 cents |
+| Price a lesson (~7 steps) | ~55 cents | ~80 cents | ~22 cents |
+
+(Astra's and Argon's repeat runs cost less than the first, because OpenRouter cached the same photos sent again.
+A learner's photos are new each time, so the price uses the first run. The spend checked against the OpenRouter
+balance: $6.21 for the two extra rounds.)
+
+**The best of the three: GPT-6.3 Astra.**
+- It is the most accurate on real steps, with the same score every run (14/18).
+- It was perfect on every pin and every LED leg in every run.
+- It is about twice as fast as Opus 5.6 (about 7 s a step against about 15 s), and its slowest step was never above
+  14 s, against about 30 s for Opus.
+- Its only drawback is price: about 45% more than Opus.
+
+**Gemini 4 Argon** is the cheapest and, on a good run, fast and accurate. It is the least steady of the three: one
+run of three was slower (a 27 s step), missed one pin, and got 10/18 on real steps.
+
+**Opus 5.6** is as steady as Astra on pins and LED legs, but slightly less accurate on real steps and the slowest.
+
+Best per company: Anthropic Opus 5.6 (or Sonnet 5.6), OpenAI GPT-6.3 Astra, Google Gemini 4 Argon.
+
 ## Which model performs best overall
 
 **For the step check** (the job that matters most: exactly where each part is):
@@ -148,7 +179,7 @@ All four were less accurate than Claude, and none was faster on the real checks.
 
 ## Still to do
 
-1. Run Astra, Argon and Sol three times each, and time them with a direct key (not OpenRouter).
+1. Done for Astra and Argon (three runs, above). Still to do: Sol three times, and all of them timed with a direct key (not OpenRouter).
 2. Measure Sonnet 5.6 on the real steps. If it is as fast as Argon or Sol, it could become Claude's main model.
 3. Build the per-key routing and the own-key setting (`MODELS_AND_HOSTING.md` section 5), and the OpenAI voice
    connector.
