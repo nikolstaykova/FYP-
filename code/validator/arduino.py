@@ -30,14 +30,15 @@ Run  ./pinpoint validator.arduino plan blink 2
 """
 import collections
 import json
+import os
 import pathlib
 import re
 import sys
 
 # Testing Opus first (15 Nov): Haiku miscounted a column by one and was sure of it (step-20261115-213655-9d61:
 # 14 for 13, twice), so it never asked Opus. Back to Haiku -> Opus once the photos are cropped and zoomed.
-FIRST = "claude-opus-5-5"
-SECOND = "claude-opus-5-5"
+FIRST = "claude-opus-5-6"  # backup Sonnet 5.6: gather_vlm.BACKUP
+SECOND = "claude-opus-5-6"  # backup Sonnet 5.6: gather_vlm.BACKUP
 # The Arduino's header from above (17 Nov, learner's photos: read one socket towards AREF 5 times in 9): the header
 # and the connector are tall, so they look shifted against the labels printed on the board (parallax): count the
 # header's openings instead of taking the nearest label.
@@ -201,7 +202,7 @@ A wire in the step's words may be a different colour on the learner's board (any
 wires can share a colour): find this step's wire by where it goes, the one that is new since the parts already on the
 board, and follow it from end to end; do not pick a wire just because it has the colour the step names.
 Count columns from a leg you are sure of when you cannot read the printed number. Do not guess: if you cannot see a
-leg, or cannot tell its column, say so ("sure": false, and "why": one short sentence, at most 15 words). If
+leg, or cannot tell its column, say so ("sure": false, and "why": at most 10 words). If
 something placed earlier looks pulled out or moved, list it in "moved".{note}
 Answer ONLY with JSON: {{"legs": [{{"key": "L1", "offset": null, "same": null, "column": 0, "half": "", "rail": "", "pin": "", "sure": true, "why": ""}}], "moved": []}}
 ("offset" and "same" only where asked; "half": "top" or "bottom"; "rail": "top +", "top -", "bottom +" or "bottom -";
@@ -362,12 +363,51 @@ def shots(lesson_id, step):
     return {"step": p["step"], "n": p["n"], "shots": out if p["legs"] else []}
 
 
+# 30 Dec 2026: most of a step check's wait is the model's hidden thinking (about 1,650 of 1,800 tokens on a hard
+# step; the answer itself ~150), and thinking cannot be turned off on these models ("low" is the least). A smaller
+# question thinks less: each part is asked on its own, with only its own close-ups, all parts at the same time; the
+# wait is the slowest small question. PINPOINT_ONE_LOOK=1 asks about every part in one question, as before.
+SPLIT = os.environ.get("PINPOINT_ONE_LOOK") != "1"
+
+
 def look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None):
     """The model's reading of the photos: ({key: answer}, moved, stats). keys: only these legs (a second look).
-    zoomed: zoom()'s close-ups of the board and the Arduino; the model sees them, then the whole photo."""
+    zoomed: zoom()'s close-ups of the board and the Arduino; the model sees them, then the whole photo.
+    With SPLIT, one small question per part, all at once (only that part's close-ups)."""
+    legs = [x for x in plan_["legs"] if not keys or x["key"] in keys]
+    # one question per part (a part's legs together: asked apart, the two questions could not agree which leg is
+    # "one" and which "the other", 30 Dec: a resistor's 35 and 39 swapped), a wire's Arduino end apart from its board
+    # end (different close-ups)
+    groups = {}
+    for x in legs:
+        groups.setdefault((x.get("part"), x["kind"] == "pin"), []).append(x)
+    if SPLIT and len(groups) > 1:
+        import concurrent.futures as cf
+        with cf.ThreadPoolExecutor(len(groups)) as ex:
+            parts = list(ex.map(lambda g: _look(photos, plan_, state, model, [x["key"] for x in g], zoomed,
+                                                only="pin" if g[0]["kind"] == "pin" else "board"), groups.values()))
+        readings, moved, cost = {}, [], 0
+        for r, m, st in parts:
+            readings.update(r)
+            moved += [x for x in m if x not in moved]
+            cost += st.get("cost_usd") or 0
+        slow = max(parts, key=lambda t: t[2].get("seconds") or 0)[2]
+        return readings, moved, {**slow, "cost_usd": round(cost, 6), "questions": len(parts),
+                                 "raw": " | ".join(st.get("raw", "")[:800] for _, _, st in parts)}
+    one = next(iter(groups), None) if SPLIT and len(groups) == 1 else None
+    return _look(photos, plan_, state, model, keys, zoomed, only=("pin" if one[1] else "board") if one else None)
+
+
+def _look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None, only=None):
+    """One question to the model. only: the kind of part asked about ("pin": only the Arduino's close-ups; a board
+    part: only the board's), None: every close-up and every photo."""
     from gather import gather_vlm as vlm
     p = dict(plan_, legs=[x for x in plan_["legs"] if not keys or x["key"] in keys])
-    z = zoomed or {}
+    z = dict(zoomed or {})
+    if only == "pin":
+        z.pop("numbered", None); z.pop("board", None)
+    elif only:
+        z.pop("arduino_numbered", None); z.pop("arduino", None)
     images, said = [], []
     if z.get("numbered"):
         up = "top (rows a-e)"  # geometry turns the board so the half with the parts is on top (analyse)
@@ -393,12 +433,12 @@ def look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None):
         said.append("a close-up of the Arduino's pins (read the pin labels here)")
     images.append(vlm.shrink(photos[0], 1600, 85))
     said.append("the whole photo (to see where things are and follow the wires)")
-    for ph in photos[1:]:
+    for ph in (photos[1:] if not only else []):  # a small question: the close-ups and one whole photo are enough
         images.append(vlm.shrink(ph, 1600, 85))
         said.append("another photo of the same build")
     q = ("The images, in order: " + "; ".join(f"{k}) {w}" for k, w in enumerate(said, 1)) + ". They are all the "
          "same build, so a leg in a close-up is the same leg in the whole photo.\n") + prompt(p, state)
-    out, stats, _ = vlm.ask(model, images, q, max_tokens=3000, effort="low" if model == FIRST else "medium")
+    out, stats, _ = vlm.ask(model, images, q, max_tokens=3000, effort="low" if (model == FIRST or only) else "medium")
     legs, moved = _answer(out)
     return legs, moved, {**stats, "raw": out[:3000]}
 

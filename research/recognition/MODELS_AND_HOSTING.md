@@ -156,3 +156,21 @@ same day (Opus 5.5, the model used now, re-run on the wires the same day as the 
 **Pip's voice by key:** Google: Gemini Live (as now, their key instead of ours); OpenAI: gpt-realtime-2.1-mini (fast,
 speech to speech; needs a new connection in the app); Anthropic: no voice model, so the free-voice mode above. The
 user's key is used by our server once per session to make a short-lived token, never stored.
+
+## 7. A whole step check: the wait, and making it shorter (30 Dec 2026)
+
+Ten real step photos (Blink, Fade, 7-segment), labelled by the learner (`data/step_labels/`, git-ignored), replayed
+from photo to verdict (`research/recognition/step_replay.py --model <model>`).
+
+| | Opus 5.5 (one question) | Opus 5.6 (one question) | Sonnet 5.6 (one question) | **Opus 5.6 (per part)** | **Sonnet 5.6 (per part)** |
+|---|---|---|---|---|---|
+| Parts right | 12/18 | ~11/16 | 11/16 | **13/18** | **13/18** |
+| Average wait per step | ~18 s | 20.4 s | 18.3 s | **14.3 s** | **12.9 s** |
+| Slowest step | 33.7 s | 45.2 s | 33.3 s | 28.7 s | 23.6 s |
+
+- The wait is the model's hidden thinking (a hard step: ~1,650 of 1,800 tokens; the answer ~150). It cannot be
+  turned off on these models, and "low" is the least effort.
+- So a smaller question: each part on its own, with only its own close-ups (a board part: the numbered board; an
+  Arduino pin: the numbered Arduino), all parts at the same time; a second look also per part. One part's legs stay
+  in one question (asked apart, a resistor's two legs were swapped).
+- `PINPOINT_ONE_LOOK=1` goes back to one question for everything.
