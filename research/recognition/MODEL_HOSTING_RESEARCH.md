@@ -138,3 +138,33 @@ turn the point into a column or pin.
 
 Some details come from news coverage, not the model cards: the exact sizes, and the licence terms for Nemotron and
 Muse. Check the model card and licence on Hugging Face before choosing.
+
+## Results: open models tried through OpenRouter (30 December 2026, one run each, the app's real flow)
+
+| Model (open weights) | Real steps (of 18) | Wait a step | LED legs (10) | Arduino pins (43) |
+|---|---|---|---|---|
+| Muse Glimmer-30B (Meta) | 7 | 15.7 s | 5 | **32** |
+| Qwen3.8-27B | 6 | 11.5 s | 4 | 16 |
+| GLM-5.4 | 5 of 16 | 11.5 s | 1 | 10 |
+| Qwen4-35B-A3B | 4 of 15 | 10.8 s | 6 | 6 (32 pins with no usable answer: it ran out of room while thinking) |
+| Gemma 4 31B | 4 of 10 | 22.2 s | 5 | 16 |
+| DeepSeek V4.1 Flash (1214) | 1 usable answer | 18.5 s | 0 | 9 |
+| Nemotron 3.5 Super VL | 1 usable answer | 10.2 s | 0 (7 of 10 empty; the rest one column off) | 4 |
+| *GPT-6.3 Astra (API), Opus 5.6 (API)* | *14, 13* | *~7 s, ~15 s* | *10* | *43* |
+
+NVIDIA's own service: Cosmos Reason 2 is not enabled for our account (404); Nemotron 3 Nano Omni did not answer one
+photo in 10 minutes. **No open model is close out of the box.** Most misses are one column or socket off, and
+several models often give no usable answer.
+
+## Results: small detectors with code (30 December, on the laptop, no training): `detector_eval.py`
+
+Code straightens the board; the detector finds each jumper wire's connector; code picks the connector's pin end (the
+end away from where the wire leaves it) and reads its column. 21 labelled wire photos.
+
+| Detector | Wire ends inside a found connector | Pin end's column exactly right | Time a photo (Mac, MPS) |
+|---|---|---|---|
+| **Florence-2 large** (0.77B, MIT) | **21/21** | 11/21 (most misses one column off) | 1.4 s |
+| OWLv2 (Google, Apache 2.0) | 21/21 (but 4-6 boxes a photo, most not connectors) | 7/21 | 1.2 s |
+
+Florence-2 finds every connector (the two photos every API model missed included), fast and free. Picking the
+exact column from its box is the weak part: the box is the whole connector, about three columns wide.

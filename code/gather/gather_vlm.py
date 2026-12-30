@@ -159,12 +159,19 @@ def ask_qwen(model, images, text, max_tokens=16000):
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
+NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+
+
 def ask_openrouter(model, images, text, max_tokens=16000):
-    """The same call as ask(), to an open model on OpenRouter (OpenAI-style, photos inline as data URLs)."""
+    """The same call as ask(), to an open model on OpenRouter (OpenAI-style, photos inline as data URLs).
+    A model named nim:<maker>/<model> goes to NVIDIA's hosted models instead (build.nvidia.com, NVIDIA_API_KEY)."""
     import urllib.request
-    key = _env("OPENROUTER_API_KEY")
+    nim = str(model).startswith("nim:")
+    if nim:
+        model = model[4:]
+    key = _env("NVIDIA_API_KEY" if nim else "OPENROUTER_API_KEY")
     if not key:
-        raise RuntimeError("OPENROUTER_API_KEY is not set (add it to .env)")
+        raise RuntimeError(("NVIDIA_API_KEY" if nim else "OPENROUTER_API_KEY") + " is not set (add it to .env)")
     content = []
     for i, (b, mt) in enumerate(images, 1):
         content += [{"type": "text", "text": f"Photo {i}:"},
@@ -173,7 +180,9 @@ def ask_openrouter(model, images, text, max_tokens=16000):
     cap = int(os.environ.get("OPENROUTER_MAX_TOKENS", "8000"))  # lower on a small balance: each request reserves it
     body = {"model": model, "max_tokens": min(max_tokens, cap), "messages": [{"role": "user", "content": content}],
             "reasoning": {"effort": "low", "exclude": True}}  # a thinking model thinks little (Kimi and Qwen: 4 Dec)
-    req = urllib.request.Request(OPENROUTER_URL, data=json.dumps(body).encode(),
+    if nim:
+        body.pop("reasoning")
+    req = urllib.request.Request(NVIDIA_URL if nim else OPENROUTER_URL, data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     t0 = time.perf_counter()
     for attempt in range(4):
@@ -190,7 +199,9 @@ def ask_openrouter(model, images, text, max_tokens=16000):
     secs = time.perf_counter() - t0
     out = r["choices"][0]["message"].get("content") or ""
     u = r.get("usage") or {}
-    return out, {"model": model, "tokens_in": u.get("prompt_tokens", 0), "tokens_out": u.get("completion_tokens", 0),
+    if nim and "</think>" in out:  # NVIDIA's reasoning models write their thinking first
+        out = out.split("</think>")[-1]
+    return out, {"model": ("nim:" if nim else "") + model, "tokens_in": u.get("prompt_tokens", 0), "tokens_out": u.get("completion_tokens", 0),
                  "stop_reason": r["choices"][0].get("finish_reason"), "cost_usd": round(float(u.get("cost") or 0), 6),
                  "seconds": round(secs, 1)}, secs
 
@@ -206,7 +217,7 @@ def ask(model, images, text, max_tokens=16000, effort="low"):
     Alibaba Cloud (ask_qwen)."""
     if str(model).startswith("kimi"):
         return ask_kimi(model, images, text, max_tokens, effort)
-    if "/" in str(model):  # "<maker>/<model>": an open model on OpenRouter
+    if "/" in str(model):  # "<maker>/<model>": an open model on OpenRouter ("nim:<maker>/<model>": on NVIDIA's)
         return ask_openrouter(model, images, text, max_tokens)
     if str(model).startswith("qwen"):
         return ask_qwen(model, images, text, max_tokens)
