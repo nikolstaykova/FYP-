@@ -31,25 +31,27 @@ column (a model copied it); a resistor's legs count in either order; the column 
 and one wrong label was corrected (Fade step 4: GND and 29). Graphs:
 https://claude.ai/artifact/HETsta3JspFFqZGzchEnKw
 
-| Model | Real steps right | Average wait / slowest | Price a lesson | Pins | LED legs | Wire ends (39 photos) |
+**Fair comparison** (every model on the same code with every fix, three runs each, every real-step run re-scored on
+today's labels with one rule: `fair_rescore.py`):
+
+| Model | Real steps right (3 runs) | Average wait / slowest | Price a lesson | Arduino pins | LED legs | Wire ends (39 photos, 3 runs) |
 |---|---|---|---|---|---|---|
-| Opus 5.6 | **17 of 18** (1 run) | 14.9 s / 31 s | ~60 cents | 43 · 43 · 43 | 10 · 10 · 10 | 35 (1 run) |
-| Sonnet 5.6 | 16 of 18 (1 run) | 14.0 s / 19 s | ~32 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
-| GPT-6.3 Astra* | **16 · 16 · 16** | 6.8 s / 14 s | ~82 cents | 43 · 43 · 43 | 10 · 10 · 10 | - |
-| **Gemini 4 Argon** | **16 · 15 · 14** | 9.3 s / 29 s | **~25 cents** | 43 · 42 · 43 | 10 · 10 · 10 | 33 · 33 · 30 |
-| GPT-6.2 Sol | 12 · 12 · 14 | **5.2 s / 8 s** | ~23 cents | 41 · 42 · 42 | 10 · 10 · 9 | 31 · 29 · 29 |
+| **GPT-6.3 Astra** | **17 · 17 · 17 of 18 (94%)** | **6.1 s / 9 s** | ~82 cents | 43 · 43 · 43 | 10 · 10 · 10 | 31 · 30 (78%)* |
+| Opus 5.6 | 17 · 16 · 16 (91%) | 13.9 s / 31 s | ~60 cents | 43 · 43 · 43 | 10 · 10 · 10 | **35 · 31 · 34 (85%)** |
+| Sonnet 5.6 | 16 · 16 · 16 (89%) | 13.7 s / 31 s | ~32 cents | 43 · 43 · 43 | 10 · 10 · 10 | 31 · 32 · 32 (81%) |
+| Gemini 4 Argon | 16 · 15 · 14 (83%) | 9.3 s / 29 s | **~25 cents** | 43 · 42 · 43 | 10 · 10 · 10 | 33 · 33 · 30 (82%) |
+| GPT-6.2 Sol | 12 · 12 · 14 (70%) | **5.2 s / 8 s** | **~23 cents** | 41 · 42 · 42 | 10 · 10 · 9 | 31 · 29 · 29 (76%) |
 
-\* Astra's runs were made before the side photo was passed in, and are re-scored here with the corrected labels:
-on Fade step 4 it read GND and 29, both right (the old label showed step 3's wire, and the other models read 30).
-Both of its remaining misses each run are the LED's short leg, which the side photo shows, so it is probably as
-accurate as Opus on real steps, at about half the wait.
+\* Astra's third wire run was cut off by the OpenRouter credit, so its wire ends come from two runs.
+Prices are the step checks of a ~7-step lesson, from each model's first run on new photos.
 
-- **Gemini 4 Argon is the cheap model that comes closest to the expensive ones**: 83% of real-step parts against
-  Opus's 94% (one run), at well under half the price, and near-perfect on pins and LEDs. Its weakness: now and then a
-  slow step (29 s once).
-- **GPT-6.2 Sol is the fastest** (never above 8 s a step) and as cheap, but less accurate: 70% of real-step parts,
-  76% of wire ends.
-- Opus is the most accurate, but the slowest and over twice Argon's price.
+- **GPT-6.3 Astra is the most accurate on real steps and steady (17/18 every run), and the second fastest** (6.1 s,
+  never above 9 s). It costs the most, and is weaker on the bare-board wire set (78%).
+- **Opus 5.6 and Sonnet 5.6** are close behind on real steps (91%, 89%) and best on wire ends, but about twice as slow
+  (~14 s a step, up to 31 s). Sonnet is half Opus's price.
+- **Gemini 4 Argon** is the best of the cheap ones: 83% of real-step parts, near-perfect pins and LEDs, at ~25 cents a
+  lesson, ~9 s a step (one slow step of 29 s).
+- **GPT-6.2 Sol** is the fastest and cheapest, but the least accurate (70% of real-step parts).
 
 ## What matters, in order (the learner's priorities)
 
