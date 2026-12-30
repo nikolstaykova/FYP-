@@ -265,7 +265,7 @@ def score_pins(which):
     print(f"{which} pins: {right}/{total}")
 
 
-if __name__ == "__main__" and sys.argv[1:2] != ["led_pairs"]:
+if __name__ == "__main__" and sys.argv[1:2] not in (["led_pairs"], ["resistor_flats"]):
     a = sys.argv[1:]
     {"flats": lambda: flats(), "pin_flats": lambda: pin_flats(), "detect": lambda: detect(*a[1:3]),
      "score": lambda: score(a[1]), "score_pins": lambda: score_pins(a[1]), "led_flats": lambda: led_flats(),
@@ -311,5 +311,40 @@ def led_pairs():
     print(len(meta), "pairs;", sum(len(e["views"]) for e in meta.values()), "photos straightened")
 
 
+def resistor_flats():
+    """Step photos that placed a resistor on the board, straightened by code, with what the step check read for its
+    legs (a guide, not the truth: only the learner's labels are)."""
+    import glob, cv2
+    sys.path.insert(0, str(ROOT / "code"))
+    from validator import geometry as G
+    out = WORK / "resistors"
+    out.mkdir(parents=True, exist_ok=True)
+    labels = json.loads((ROOT / "data/step_labels/step_labels.json").read_text())
+    meta = {}
+    for f in sorted(glob.glob(str(ROOT / "research/recognition/runs/lab/step-*/result.json"))):
+        d = pathlib.Path(f).parent
+        r = json.loads(pathlib.Path(f).read_text())
+        legs = [l for l in r.get("legs", []) if "resistor's" in (l.get("who") or "").lower() and l.get("kind") == "strip"]
+        if len(legs) != 2:
+            continue
+        ph = d / "used_1.jpg" if (d / "used_1.jpg").exists() else d / "photo_1.jpg"
+        flat, info = G.flat_board(str(ph))
+        if flat is None:
+            continue
+        shift, _ = G.printed_shift(flat, info)
+        h, w = flat.shape[:2]
+        read = [(r.get("readings") or {}).get(l["key"], {}) for l in legs]
+        lab = labels.get(d.name, {}).get("legs", {})
+        meta[d.name] = {"read": sorted(int(x.get("column") or 0) for x in read),
+                        "label": sorted(int(lab[l["key"]]["column"]) for l in legs if l["key"] in lab) or None,
+                        "col": [[G.label(round(info["idx_of"](x)), k, shift) for x in range(w)] for k in (0, 1)],
+                        "half": [info["half_of"](y) for y in range(h)]}
+        cv2.imwrite(str(out / f"{d.name}.jpg"), flat)
+    (out / "meta.json").write_text(json.dumps(meta))
+    print(len(meta), "resistor step photos straightened")
+
+
 if __name__ == "__main__" and sys.argv[1:2] == ["led_pairs"]:
     led_pairs()
+if __name__ == "__main__" and sys.argv[1:2] == ["resistor_flats"]:
+    resistor_flats()

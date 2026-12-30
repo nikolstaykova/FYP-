@@ -127,6 +127,24 @@ run of three was slower (a 27 s step), missed one pin, and got 10/18 on real ste
 
 Best per company: Anthropic Opus 5.6 (or Sonnet 5.6), OpenAI GPT-6.3 Astra, Google Gemini 4 Argon.
 
+### GPT-6.2 Sol, three runs (30 Dec): the cheapest good fallback?
+
+| | **GPT-6.2 Sol** | **Gemini 4 Argon** | *GPT-6.3 Astra* | *Opus 5.6* |
+|---|---|---|---|---|
+| Arduino pins (43) | 41 · 42 · 42 | 43 · 42 · 43 | 43 · 43 · 43 | 43 · 43 · 43 |
+| LED legs (10) | 10 · 10 · 9 | 10 · 10 · 10 | 10 · 10 · 10 | 10 · 10 · 10 |
+| Real steps (of 18) | 12 · 11 · 12 | 13 · 10 · 13 | 14 · 14 · 14 | 13 · 13 · 11 |
+| Average wait a step | **5.7 · 6.8 · 4.9 s** | 8.1 · 11.9 · 8.2 s | 7.1 · 6.8 · 6.6 s | ~15 s |
+| Slowest step | **8 · 10 · 7 s** | 10 · 27 · 11 s | 14 · 13 · 11 s | ~30 s |
+| Price a lesson | ~22 cents | ~22 cents | ~80 cents | ~55 cents |
+
+- **Sol is the fastest and the steadiest on speed** (never above 10 s).
+- **Sol is slightly less accurate than Argon.** Sol misses 1-2 pins every run (one socket off) and one LED in one
+  run. Argon was perfect on pins and LEDs in 2 of 3 runs, but once slow (27 s) and once weak on real steps (10/18).
+- **For the fallback**, which gets only the unsure and new parts, accuracy matters more than a second or two. On a
+  small one-part question both should answer in a few seconds. Argon is the more accurate; Sol is the faster and
+  steadier.
+
 ### Other Google models (30 Dec, one run each): is there a better one for a Google key?
 
 | Model (price in / out) | Real steps | Median / slowest step | LED legs | Arduino pins |

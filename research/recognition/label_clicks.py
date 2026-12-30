@@ -19,7 +19,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SETS = {"board": ROOT / "data/wires/board", "arduino": ROOT / "data/arduino_pins/board"}
+SETS = {"board": ROOT / "data/wires/board", "arduino": ROOT / "data/arduino_pins/board",
+        "resistor": ROOT / "data/resistors_board"}
 
 
 def convert(d):
@@ -91,7 +92,9 @@ const SET = '__SET__', PHOTOS = __PHOTOS__, KEY = 'clicks_' + SET;
 let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}') } catch (e) {}
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(L)) } catch (e) {} };
 document.getElementById('n').textContent = PHOTOS.length;
-document.getElementById('how').textContent = SET === 'board'
+document.getElementById('how').textContent = SET === 'resistor'
+  ? 'Click the hole each of the resistor legs goes into (two clicks a photo). After each click type its column number and t (top half) or b (bottom half), e.g. "23 t". Use the number printed on the same half.'
+  : SET === 'board'
   ? 'Click the hole the metal pin is in: the end of the black connector AWAY from where the wire leaves it. Then type the column number and t (top half) or b (bottom half), e.g. "23 t".'
   : 'Click the socket the metal pin is in: the end of the black connector AWAY from where the wire leaves it. Then type the pin as printed: 13, GND, A0, 5V...';
 function draw(name) {
@@ -99,7 +102,7 @@ function draw(name) {
   for (const e of (L[name] || {ends: []}).ends) {
     const d = document.createElement('div'); d.className = 'dot'; d.style.left = e.x * 100 + '%'; d.style.top = e.y * 100 + '%'; w.appendChild(d);
     const t = document.createElement('div'); t.className = 'tag'; t.style.left = e.x * 100 + '%'; t.style.top = e.y * 100 + '%';
-    t.textContent = SET === 'board' ? e.column + ' ' + e.half : e.pin; w.appendChild(t);
+    t.textContent = SET !== 'arduino' ? e.column + ' ' + e.half : e.pin; w.appendChild(t);
   }
 }
 for (const name of PHOTOS) {
@@ -109,10 +112,10 @@ for (const name of PHOTOS) {
   const img = c.querySelector('img');
   img.addEventListener('click', ev => {
     const r = img.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
-    const a = prompt(SET === 'board' ? 'Column and half, e.g. "23 t"' : 'Pin, e.g. 13, GND, A0');
+    const a = prompt(SET !== 'arduino' ? 'Column and half, e.g. "23 t"' : 'Pin, e.g. 13, GND, A0');
     if (!a) return;
     L[name] = L[name] || {ends: [], skip: false};
-    if (SET === 'board') {
+    if (SET !== 'arduino') {
       const m = a.trim().match(/^(\\d+)\\s*([tb])/i);
       if (!m) { alert('Type a number then t or b, e.g. 23 t'); return; }
       L[name].ends.push({x: +x.toFixed(4), y: +y.toFixed(4), column: +m[1], half: m[2].toLowerCase(), row: ''});
