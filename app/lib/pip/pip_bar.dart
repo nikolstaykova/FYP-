@@ -26,22 +26,22 @@ class PipBar extends StatelessWidget {
               : pip.lines.isNotEmpty && pip.lines.last.who == 'sys' ? pip.lines.last.text : null;
           return Container(
             decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1E1E1C) : Colors.white,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 24, offset: const Offset(0, -6))],
+              color: dark ? Pq.cardDark : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 20, offset: const Offset(0, -4))],
             ),
             child: SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  Bouncy(onTap: pip.on ? (pip.state == PipState.speaking ? pip.hush : null) : onStart, child: Orb(state: pip.state)),
+                  Bouncy(onTap: pip.on ? (pip.state == PipState.speaking ? pip.hush : null) : onStart, child: Orb(state: pip.state, size: 44)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: GestureDetector(
                       onTap: () => pip.soundBlocked ? pip.wake() : _transcript(context),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text(_label(pip), style: TextStyle(fontWeight: FontWeight.w800, color: _colour(pip.state))),
+                        Text(_label(pip), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _colour(pip.state))),
                         const SizedBox(height: 2),
                         Text(
                           sys ?? (last.isEmpty ? (pip.on ? 'Just talk to me.' : "Tap me and I'll guide you through it.") : last.last.text.trim()),
@@ -56,29 +56,39 @@ class PipBar extends StatelessWidget {
                       ]),
                     ),
                   ),
-                  IconButton(
-                    tooltip: "Pip's voice",
-                    onPressed: () => _voices(context),
-                    icon: const Icon(Icons.record_voice_over_rounded),
-                  ),
-                  if (pip.on) ...[
-                    IconButton(
-                      tooltip: pip.muted ? 'Unmute' : 'Mute',
-                      onPressed: () => pip.setMuted(!pip.muted),
-                      icon: Icon(pip.muted ? Icons.mic_off_rounded : Icons.mic_rounded, color: pip.muted ? Pq.missing : null),
+                  if (pip.on)
+                    // one menu instead of four icons (30 Dec redesign): voice, typing, mute, end
+                    PopupMenuButton<String>(
+                      tooltip: 'Pip',
+                      icon: const Icon(Icons.more_horiz_rounded, color: Pq.faint),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      onSelected: (v) => switch (v) {
+                        'voice' => _voices(context),
+                        'type' => _type(context),
+                        'mute' => pip.setMuted(!pip.muted),
+                        _ => pip.stop(),
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 'type', child: ListTile(leading: Icon(Icons.keyboard_rounded), title: Text('Type to Pip'))),
+                        PopupMenuItem(
+                            value: 'mute',
+                            child: ListTile(
+                                leading: Icon(pip.muted ? Icons.mic_rounded : Icons.mic_off_rounded),
+                                title: Text(pip.muted ? 'Unmute the microphone' : 'Mute the microphone'))),
+                        const PopupMenuItem(value: 'voice', child: ListTile(leading: Icon(Icons.record_voice_over_rounded), title: Text("Pip's voice"))),
+                        const PopupMenuItem(
+                            value: 'end', child: ListTile(leading: Icon(Icons.stop_circle_rounded, color: Pq.missing), title: Text('End Pip'))),
+                      ],
+                    )
+                  else
+                    Bouncy(
+                      onTap: onStart,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(color: Pq.ink, borderRadius: BorderRadius.circular(20)),
+                        child: const Text('Talk to Pip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      ),
                     ),
-                    IconButton(
-                      tooltip: 'Type to Pip',
-                      onPressed: () => _type(context),
-                      icon: const Icon(Icons.keyboard_rounded),
-                    ),
-                    IconButton(
-                      tooltip: 'End',
-                      onPressed: pip.stop,
-                      icon: const Icon(Icons.stop_circle_rounded, color: Pq.missing),
-                    ),
-                  ] else
-                    SoftButton(label: 'Start', icon: Icons.graphic_eq_rounded, onTap: onStart),
                 ]),
               ),
             ),
@@ -95,10 +105,9 @@ class PipBar extends StatelessWidget {
       };
 
   static Color _colour(PipState s) => switch (s) {
-        PipState.off => Pq.muted,
-        PipState.connecting || PipState.thinking => Pq.booklet,
-        PipState.listening => Pq.have,
-        PipState.speaking => Pq.electronics,
+        PipState.off => Pq.faint,
+        PipState.connecting || PipState.thinking => Pq.muted,
+        PipState.listening || PipState.speaking => Pq.blueDeep,
       };
 
   /// Pip's voice: a list to pick from; the new voice says hello straight away when Pip is on.
@@ -258,8 +267,13 @@ class Orb extends StatefulWidget {
   State<Orb> createState() => _OrbState();
 }
 
+/// Pip as a Siri-like orb (30 Dec 2026 redesign): swirling blues and violet with a soft halo. It swirls fast and
+/// breathes while Pip speaks, slowly while it listens, steadily while it thinks, and rests pale when Pip is off.
+/// Still when the phone asks for less motion.
 class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
-  late final _t = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+  late final _t = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+
+  static const _swirl = [Color(0xFF0A84FF), Color(0xFF5E5CE6), Color(0xFFBF5AF2), Color(0xFF64D2FF), Color(0xFF0A84FF)];
 
   @override
   void dispose() {
@@ -270,38 +284,79 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    final c = PipBar._colour(s);
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final off = s == PipState.off;
+    final d = widget.size;
     return AnimatedBuilder(
       animation: _t,
       builder: (_, _) {
-        final v = _t.value * 2 * math.pi;
-        final scale = switch (s) {
-          PipState.speaking => 1 + 0.09 * math.sin(v * 3).abs(),
-          PipState.listening => 1 + 0.04 * math.sin(v),
-          _ => 1.0,
+        final v = still ? 0.0 : _t.value * 2 * math.pi;
+        final (turn, breathe, glow) = switch (s) {
+          PipState.speaking => (v * 3, 0.08 * math.sin(v * 9).abs(), 0.85),
+          PipState.listening => (v, 0.04 * (0.5 + 0.5 * math.sin(v * 3)), 0.55),
+          PipState.thinking || PipState.connecting => (v * 2, 0.0, 0.45),
+          PipState.off => (0.0, 0.0, 0.0),
         };
-        return Transform.scale(
-          scale: scale,
-          child: Container(
-            width: widget.size,
-            height: widget.size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: SweepGradient(
-                transform: GradientRotation(s == PipState.thinking || s == PipState.connecting ? v : 0),
-                colors: s == PipState.off
-                    ? [Pq.muted.withValues(alpha: 0.5), Pq.muted.withValues(alpha: 0.3), Pq.muted.withValues(alpha: 0.5)]
-                    : [c, Color.lerp(c, Colors.white, 0.45)!, Pq.lego.withValues(alpha: 0.85), c],
+        final scale = 1 + breathe;
+        return SizedBox(
+          width: d,
+          height: d,
+          child: Transform.scale(
+            scale: scale,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              if (!off)
+                Container(
+                  width: d,
+                  height: d,
+                  decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                    BoxShadow(color: const Color(0xFF5A8CFF).withValues(alpha: 0.45 * glow), blurRadius: d * 0.45, spreadRadius: d * 0.04),
+                    BoxShadow(color: const Color(0xFFBF5AF2).withValues(alpha: 0.25 * glow), blurRadius: d * 0.7),
+                  ]),
+                ),
+              ClipOval(
+                child: SizedBox(
+                  width: d,
+                  height: d,
+                  child: Stack(fit: StackFit.expand, children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: SweepGradient(
+                          transform: GradientRotation(turn),
+                          colors: off ? const [Color(0xFFB8C4D9), Color(0xFFD5DCE8), Color(0xFFC6CBE6), Color(0xFFB8C4D9)] : _swirl,
+                        ),
+                      ),
+                    ),
+                    if (!off)
+                      Padding(
+                        padding: EdgeInsets.all(d * 0.1),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: SweepGradient(
+                              transform: GradientRotation(-turn * 1.6 + 2),
+                              colors: [
+                                Colors.white.withValues(alpha: 0),
+                                Colors.white.withValues(alpha: 0.75),
+                                const Color(0xFF64D2FF).withValues(alpha: 0.55),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.2, -0.3),
+                          radius: 0.55,
+                          colors: [Colors.white.withValues(alpha: off ? 0.5 : 0.85), Colors.white.withValues(alpha: 0)],
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
               ),
-              boxShadow: s == PipState.off ? null : [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 16 * scale)],
-            ),
-            child: Center(
-              child: Icon(
-                s == PipState.off ? Icons.graphic_eq_rounded : Icons.auto_awesome_rounded,
-                color: Colors.white,
-                size: widget.size * 0.44,
-              ),
-            ),
+            ]),
           ),
         );
       },
