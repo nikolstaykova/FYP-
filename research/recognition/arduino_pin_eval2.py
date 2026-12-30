@@ -72,7 +72,7 @@ def main():
     labels = {k: v for k, v in json.loads((DIR / "labels.json").read_text()).items() if not v.get("skip")}
     out = RUNS / f"{time.strftime('%Y%m%d-%H%M%S')}-{a.rule}-{_slug(a.model)}"
     out.mkdir(parents=True)
-    with cf.ThreadPoolExecutor(6) as ex:
+    with cf.ThreadPoolExecutor(int(__import__("os").environ.get("PIN_WORKERS", "6"))) as ex:  # fewer on a small account
         rows = list(ex.map(lambda kv: one(*kv, a.model, a.rule), sorted(labels.items())))
     n, right = sum(r["n"] for r in rows), sum(r["right"] for r in rows)
     order = ["AREF", "GND", "13", "12", "11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0"]

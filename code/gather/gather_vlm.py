@@ -170,7 +170,8 @@ def ask_openrouter(model, images, text, max_tokens=16000):
         content += [{"type": "text", "text": f"Photo {i}:"},
                     {"type": "image_url", "image_url": {"url": f"data:{mt};base64,{base64.b64encode(b).decode()}"}}]
     content.append({"type": "text", "text": text})
-    body = {"model": model, "max_tokens": min(max_tokens, 8000), "messages": [{"role": "user", "content": content}],
+    cap = int(os.environ.get("OPENROUTER_MAX_TOKENS", "8000"))  # lower on a small balance: each request reserves it
+    body = {"model": model, "max_tokens": min(max_tokens, cap), "messages": [{"role": "user", "content": content}],
             "reasoning": {"effort": "low", "exclude": True}}  # a thinking model thinks little (Kimi and Qwen: 4 Dec)
     req = urllib.request.Request(OPENROUTER_URL, data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})

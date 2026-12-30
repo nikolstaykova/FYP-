@@ -130,9 +130,13 @@ same day (Opus 5.5, the model used now, re-run on the wires the same day as the 
 | Seconds per answer (median, pins / wires) | — / 11.2 | **9.7 / 9.7** | 10.1 / 10.8 | 7.5 / 8.3 | 12.0 / 11.6 |
 | Price per 1M tokens (in / out) | $4 / $20 | $4 / $20 | **$2 / $10** | $8 / $40 | $0.10 / $0.50 |
 
-- **The wire set dropped for every model** (Opus 5.5 was 14/14 on 17 Nov): three photos (IMG_2640, 2641, 2684) are
-  missed by Opus 5.5, Opus 5.6 and Sonnet 5.6 alike, one of them read by code's geometry itself. The code has changed
-  since November: a regression to find, not a difference between models.
+- **The wire set: not a regression after all** (corrected 30 Dec). Opus 5.5's 14/14 on 17 Nov was measured at 22:45 on
+  code still being edited; the version committed at 22:52 (b1162ce) already reads IMG_2640 wrong. Every version of the
+  geometry since then, run on the three photos missed today, gives the same answers. The three:
+  IMG_2640, code's geometry is SURE of column 46 (the truth is 45), so no model is asked: code is overconfident (a bug
+  to fix); IMG_2641, the right column on the "wrong" half: since 18 Nov a bare board is turned so the half with the
+  parts is on top, and the labels were made with the old rule (a scoring mismatch, not a misreading); IMG_2684, the
+  model reads 3 for 2 (a real one-off). So today's 11-13/14 is the honest baseline, the same for every model.
 - **Opus 5.6 and Sonnet 5.6 are as accurate as Opus 5.5** on pins and LED legs, and a little faster. Sonnet 5.6 costs
   half. **Fable 5.2** is the fastest but misses five pins (one socket off); **Haiku 5.5** misses ten.
 - **The step check with a Claude key:** Sonnet 5.6 (same accuracy as Opus, half the price) or Opus 5.6 (slightly
