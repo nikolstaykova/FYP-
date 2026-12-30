@@ -168,3 +168,16 @@ end away from where the wire leaves it) and reads its column. 21 labelled wire p
 
 Florence-2 finds every connector (the two photos every API model missed included), fast and free. Picking the
 exact column from its box is the weak part: the box is the whole connector, about three columns wide.
+
+### Florence-2 on everything we have (30 December, untrained, on the laptop)
+
+| Test | What Florence-2 is asked | Found it | Exact answer (code reads the column / pin) | Time |
+|---|---|---|---|---|
+| Wire ends on the board (21 photos) | "black plastic connector at the end of a jumper wire" | **21/21** | 11/21 (most misses one column off) | 1.4 s a photo |
+| Arduino pins (43 photos) | the same, only on the strips along the pin headers (code knows where they are) | - | **31/43** (was 4/43 on the whole Arduino: it boxed the black power socket) | ~5 s (two strips) |
+| LED from above (10 photos) | "small round coloured plastic light bulb" ("LED" boxed the whole board) | **10/10** (the body, at its legs) | legs not read (needs training or the side photo) | ~2 s |
+
+What untrained Florence-2 does well: it **finds** the thing (connector, LED body) almost every time, in about a second,
+free, on a laptop. What it does not do: pick the exact hole. That comes from the box's edge and code's simple rule (the
+end away from the wire). **That is what training should fix**: teach it to point at the pin end and each leg's hole
+itself. The clicked points already exist: 21 wire ends, 43 pin ends, 10 LED pairs.

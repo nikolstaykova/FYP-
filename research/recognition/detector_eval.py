@@ -15,6 +15,7 @@ WORK = ROOT / "data" / "detectors"
 RUNS = ROOT / "research" / "recognition" / "runs" / "detectors"
 CELL = 36
 ASK = "black plastic connector at the end of a jumper wire"
+ASKS = {"leds": "small round coloured plastic light bulb"}
 
 
 def flats():
@@ -47,10 +48,85 @@ def flats():
     print(len(meta), "boards")
 
 
-def detect(which):
+def pin_flats():
+    """The Arduino pin photos: each straightened onto its reference by code, with every pin opening's position."""
+    import glob
+    sys.path.insert(0, str(ROOT / "code"))
+    from validator import uno_overlay
+    out = WORK / "pins"
+    out.mkdir(parents=True, exist_ok=True)
+    lab = json.loads((ROOT / "data/arduino_pins/board/labels.json").read_text())
+    meta = {}
+    for n, l in sorted(lab.items()):
+        if l.get("skip"):
+            continue
+        ov = uno_overlay.analyse(str(ROOT / f"data/arduino_pins/board/{n}.jpg"))
+        if not ov:
+            continue
+        (out / f"{n}.jpg").write_bytes(ov["flat"])
+        meta[n] = {"truth": [e["pin"] for e in l["ends"] if e.get("pin")], "pins": ov["pins"]}
+    (out / "meta.json").write_text(json.dumps(meta))
+    print(len(meta), "Arduinos straightened of", len([1 for v in lab.values() if not v.get("skip")]))
+
+
+def led_flats():
+    """The LED pairs' photos from above, straightened by code, with each pixel column's board column."""
+    import cv2
+    sys.path.insert(0, str(ROOT / "code"))
+    from validator import geometry as G, board as B
+    D = ROOT / "data/leds/pairs"
+    out = WORK / "leds"
+    out.mkdir(parents=True, exist_ok=True)
+    meta = {}
+    for v in json.loads((D / "labels.json").read_text()).values():
+        if v.get("not_pair") or not v.get("long"):
+            continue
+        n = v["top"]
+        p = str(D / "jpg" / f"{n}.jpg")
+        g = G.best_grid(B.load(p))
+        if g is None:
+            continue
+        flat, info = G.flat_board(p, cell=CELL, g=g)
+        if flat is None:
+            continue
+        shift, _ = G.printed_shift(flat, info)
+        cv2.imwrite(str(out / f"{n}.jpg"), flat)
+        h, w = flat.shape[:2]
+        meta[n] = {"truth": sorted([v["long"], v["short"]]),
+                   "col": [[G.label(round(info["idx_of"](x)), k, shift) for x in range(w)] for k in (0, 1)],
+                   "half": [info["half_of"](y) for y in range(h)]}
+    (out / "meta.json").write_text(json.dumps(meta))
+    print(len(meta), "LED boards")
+
+
+def score_leds(which):
+    base = WORK / "leds"
+    meta = json.loads((base / "meta.json").read_text())
+    boxes = json.loads((RUNS / f"{which}_leds_boxes.json").read_text())
+    inside = exact = 0
+    for n, m in meta.items():
+        spans = []
+        for b in boxes[n]["boxes"]:
+            x0, y0, x1, y1 = [int(round(v)) for v in b[:4]]
+            yc = min(len(m["half"]) - 1, max(0, (y0 + y1) // 2))
+            k = m["half"][yc] if m["half"][yc] is not None else 0
+            w = len(m["col"][0])
+            c = sorted([m["col"][k][max(0, min(w - 1, x0 + CELL // 3))], m["col"][k][max(0, min(w - 1, x1 - CELL // 3))]])
+            spans.append(c)
+        t = m["truth"]
+        ins = any(s[0] <= t[0] and t[1] <= s[1] for s in spans)
+        ex = t in spans
+        inside += ins
+        exact += ex
+        print(n, "legs", t, "| box columns", spans)
+    print(f"{which} LEDs: both legs inside the box {inside}/{len(meta)}, box edges = the legs {exact}/{len(meta)}")
+
+
+def detect(which, sub=""):
     import torch
     from PIL import Image
-    meta = json.loads((WORK / "meta.json").read_text())
+    base = WORK / sub if sub else WORK
+    meta = json.loads((base / "meta.json").read_text())
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
     out = {}
     if which == "florence":
@@ -60,12 +136,27 @@ def detect(which):
         model = AutoModelForImageTextToText.from_pretrained(mid, torch_dtype=torch.float16).to(dev).eval()
         task = "<CAPTION_TO_PHRASE_GROUNDING>"
         for n in meta:
-            im = Image.open(WORK / f"{n}.jpg").convert("RGB")
+            full = Image.open(base / f"{n}.jpg").convert("RGB")
             t = time.time()
-            inp = proc(text=task + ASK, images=im, return_tensors="pt").to(dev, torch.float16)
-            ids = model.generate(**inp, max_new_tokens=256, num_beams=3)
-            r = proc.post_process_generation(proc.batch_decode(ids, skip_special_tokens=False)[0], task=task, image_size=im.size)[task]
-            out[n] = {"boxes": [[float(v) for v in b] for b in r.get("bboxes", [])], "seconds": round(time.time() - t, 2)}
+            # on an Arduino only the strips along its pin headers (code knows where they are): the power socket and
+            # the chip are black plastic too (30 Dec: the socket was taken for the wire's connector)
+            crops = [(0, 0, full.size[0], full.size[1])]
+            if meta[n].get("pins"):
+                ys = sorted(y for vs in meta[n]["pins"].values() for _, y in vs)
+                rows = [[ys[0]]]
+                for y in ys[1:]:
+                    (rows[-1] if y - rows[-1][-1] < 60 else rows.append([y]) or rows[-1]).append(y)
+                xs = [x for vs in meta[n]["pins"].values() for x, _ in vs]
+                crops = [(max(0, min(xs) - 80), max(0, min(r) - 130), min(full.size[0], max(xs) + 80),
+                          min(full.size[1], max(r) + 130)) for r in rows]
+            boxes = []
+            for cx0, cy0, cx1, cy1 in crops:
+                im = full.crop((int(cx0), int(cy0), int(cx1), int(cy1)))
+                inp = proc(text=task + ASKS.get(sub, ASK), images=im, return_tensors="pt").to(dev, torch.float16)
+                ids = model.generate(**inp, max_new_tokens=256, num_beams=3)
+                r = proc.post_process_generation(proc.batch_decode(ids, skip_special_tokens=False)[0], task=task, image_size=im.size)[task]
+                boxes += [[b[0] + cx0, b[1] + cy0, b[2] + cx0, b[3] + cy0] for b in r.get("bboxes", [])]
+            out[n] = {"boxes": boxes, "seconds": round(time.time() - t, 2)}
             print(n, out[n], flush=True)
     else:
         from transformers import Owlv2Processor, Owlv2ForObjectDetection
@@ -73,7 +164,7 @@ def detect(which):
         proc = Owlv2Processor.from_pretrained(mid)
         model = Owlv2ForObjectDetection.from_pretrained(mid).to(dev).eval()
         for n in meta:
-            im = Image.open(WORK / f"{n}.jpg").convert("RGB")
+            im = Image.open(base / f"{n}.jpg").convert("RGB")
             t = time.time()
             inp = proc(text=[[ASK, "black jumper wire connector"]], images=im, return_tensors="pt").to(dev)
             with torch.no_grad():
@@ -84,7 +175,7 @@ def detect(which):
             out[n] = {"boxes": boxes, "seconds": round(time.time() - t, 2)}
             print(n, len(boxes), "boxes", out[n]["seconds"], "s", flush=True)
     RUNS.mkdir(parents=True, exist_ok=True)
-    (RUNS / f"{which}_boxes.json").write_text(json.dumps(out))
+    (RUNS / f"{which}{'_' + sub if sub else ''}_boxes.json").write_text(json.dumps(out))
 
 
 def pin_end(flat, box, half_rows, col):
@@ -133,6 +224,44 @@ def score(which):
     (RUNS / f"{which}_score.json").write_text(json.dumps(rows, indent=1))
 
 
+def score_pins(which):
+    """Each connector's pin end (away from the wire) -> the nearest pin opening's name."""
+    import cv2, numpy as np
+    base = WORK / "pins"
+    meta = json.loads((base / "meta.json").read_text())
+    boxes = json.loads((RUNS / f"{which}_pins_boxes.json").read_text())
+    right = total = 0
+    for n, m in meta.items():
+        flat = cv2.imread(str(base / f"{n}.jpg"))
+        hsv = cv2.cvtColor(flat, cv2.COLOR_BGR2HSV)
+        wire = cv2.inRange(hsv, (0, 70, 50), (180, 255, 255)) > 0
+        names = [(k, np.array(v)) for k, vs in m["pins"].items() for v in vs]
+        got = []
+        pts = np.array([v for _, v in names]) if names else np.zeros((0, 2))
+        pitch = np.median([np.sort(np.linalg.norm(pts - q, axis=1))[1] for q in pts]) if len(pts) > 2 else 40
+        for b in boxes[n]["boxes"]:
+            x0, y0, x1, y1 = [int(round(v)) for v in b[:4]]
+            if max(x1 - x0, y1 - y0) > 5 * pitch:  # a whole header strip, not a wire's connector
+                continue
+            h, w = flat.shape[:2]
+            x0, x1, y0, y1 = max(0, x0), min(w - 1, x1), max(0, y0), min(h - 1, y1)
+            e = 12
+            sides = {"left": wire[y0:y1, max(0, x0 - e):x0].sum(), "right": wire[y0:y1, x1:min(w, x1 + e)].sum(),
+                     "top": wire[max(0, y0 - e):y0, x0:x1].sum(), "bottom": wire[y1:min(h, y1 + e), x0:x1].sum()}
+            leave = max(sides, key=sides.get)
+            pt = {"left": (x1, (y0 + y1) / 2), "right": (x0, (y0 + y1) / 2), "top": ((x0 + x1) / 2, y1),
+                  "bottom": ((x0 + x1) / 2, y0)}[leave]
+            if names:
+                got.append(min(names, key=lambda kv: np.linalg.norm(kv[1] - np.array(pt)))[0])
+        for t in m["truth"]:
+            total += 1
+            right += t.upper().lstrip("D~") in [g.upper().lstrip("D~") for g in got]
+        print(n, "truth", m["truth"], "| read", got)
+    print(f"{which} pins: {right}/{total}")
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"flats": lambda: flats(), "detect": lambda: detect(a[1]), "score": lambda: score(a[1])}[a[0]]()
+    {"flats": lambda: flats(), "pin_flats": lambda: pin_flats(), "detect": lambda: detect(*a[1:3]),
+     "score": lambda: score(a[1]), "score_pins": lambda: score_pins(a[1]), "led_flats": lambda: led_flats(),
+     "score_leds": lambda: score_leds(a[1])}[a[0]]()

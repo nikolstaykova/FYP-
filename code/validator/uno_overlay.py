@@ -209,7 +209,7 @@ def analyse(photo_path):
     flat = cv2.warpPerspective(c, H, (ref["image"].shape[1], ref["image"].shape[0]))
     out = flat.copy()
     mid = np.array([flat.shape[1] / 2, flat.shape[0] / 2])
-    fits = []
+    fits, where = [], {}
     for row in ref["rows"]:
         order, idx = layout(row["layout"])
         pins = {p: np.array(v, float) for p, v in row["pins"].items()}
@@ -230,6 +230,7 @@ def analyse(photo_path):
         fits.append({"layout": row["layout"], **(fit or {"found": False})})
         for p, xy in pins.items():
             name = p.rstrip(".")  # "GND." -> "GND"
+            where.setdefault(name, []).append([float(xy[0]), float(xy[1])])
             tip = xy + nrm * pitch * 0.6
             lab = xy + nrm * pitch * 1.9
             cv2.line(out, tuple(int(v) for v in tip), tuple(int(v) for v in (xy + nrm * pitch * 1.3)), (0, 230, 255), 2)
@@ -238,8 +239,10 @@ def analyse(photo_path):
             cv2.rectangle(out, (x - 3, y - th - 3), (x + tw + 3, y + 4), (0, 230, 255), -1)
             cv2.putText(out, name, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 2, cv2.LINE_AA)
     ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    ok2, flat_buf = cv2.imencode(".jpg", flat, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    # "flat": the straightened Arduino without labels; "pins": each pin's opening in it (for detectors, 30 Dec)
     return {"board": ref["board"], "inliers": inl, "image": buf.tobytes(), "openings": fits[0] if fits else None,
-            "rows": fits}
+            "rows": fits, "flat": flat_buf.tobytes(), "pins": where}
 
 
 def openings(flat, a, u, nrm, pitch, order=None, idx=None, across_range=(-0.6, 1.6), spread=0.1, along_range=2.5):
