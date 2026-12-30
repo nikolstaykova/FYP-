@@ -132,6 +132,31 @@ adapt the app for their own use.
 server; (3) the free allowance and plan for the hosted option; (4) the organisation-key setting, one provider at a
 time, each only once its models pass the tests.
 
+### 5.1 What heavy use costs: 100 learners a day, one lesson each
+
+The step checks of a lesson (about 7 steps), measured per model (`MODEL_API_RESEARCH.md`, first run on new photos), for
+100 lessons a day:
+
+| Model | A lesson | **A day (100 lessons)** | A month (3,000) | A year (36,500) | One learner, a lesson every day for a month |
+|---|---|---|---|---|---|
+| GPT-6.3 Astra | $0.82 | **$82** | $2,460 | $29,930 | $24.60 |
+| Opus 5.6 | $0.60 | **$60** | $1,800 | $21,900 | $18.00 |
+| Sonnet 5.6 | $0.32 | **$32** | $960 | $11,680 | $9.60 |
+| Gemini 4 Argon | $0.25 | **$25** | $750 | $9,125 | $7.50 |
+| GPT-6.2 Sol | $0.23 | **$23** | $690 | $8,395 | $6.90 |
+
+- **Not included:**
+  - the parts check (Haiku: well under 1 cent a lesson);
+  - retakes and second looks (allow about 10-20% more);
+  - Pip's voice (Gemini Live, capped at 4 euros a lesson; its real cost per lesson is still to be measured, and it
+    could be larger than the step checks).
+- **The choice of model changes the bill about 3.5 times:** from ~$23 a day (Sol) to ~$82 a day (Astra) for the same
+  100 lessons.
+- **Many at once is not a problem at this size:** 100 lessons a day is about 700 step checks a day, a few a minute at
+  busy times, well inside each provider's normal per-minute limits.
+- **Paying for it:** at one lesson a day, a learner costs us about $7-25 a month, depending on the model. A
+  subscription in that range covers it; a free allowance of a few lessons costs about $1-6 per new learner.
+
 ## 6. The best Claude model per task (measured 30 December 2026)
 
 The current Claude models on the same three labelled sets (`MODEL_COMPARISON.md`), same code and prompts, run the
