@@ -378,7 +378,10 @@ def look(photos, plan_, state=None, model=None, keys=None, zoomed=None):
     """The model's reading of the photos: ({key: answer}, moved, stats). keys: only these legs (a second look).
     zoomed: zoom()'s close-ups of the board and the Arduino; the model sees them, then the whole photo.
     With SPLIT, one small question per part, all at once (only that part's close-ups)."""
-    model = model or FIRST  # read when called (a default of FIRST was fixed at import: a test setting FIRST had no effect)
+    # read when called (a default of FIRST was fixed at import: a test setting FIRST had no effect); the learner's plan
+    # (plans.use, per request) over the server's own; a test that sets FIRST to something else keeps it
+    from gather import plans
+    model = model or (plans.current() if FIRST == plans.STEP_MODEL else FIRST)
     legs = [x for x in plan_["legs"] if not keys or x["key"] in keys]
     # one question per part (a part's legs together: asked apart, the two questions could not agree which leg is
     # "one" and which "the other", 30 Dec: a resistor's 35 and 39 swapped), a wire's Arduino end apart from its board
@@ -748,6 +751,10 @@ def _side_read(top, side, orient):
     """led_side.read on its own thread: {"thread", "pair"}. side: the side photos, or a function that waits for them
     (the photo from above is checked while the learner is still taking the one from the side)."""
     import threading
+    from gather import plans
+    from validator import led_side as _ls
+    # this request's plan, taken now (the thread does not inherit it); a test that set led_side.MODEL keeps it
+    model = plans.current() if _ls.MODEL == plans.STEP_MODEL else _ls.MODEL
     job = {}
 
     def go():
@@ -755,7 +762,7 @@ def _side_read(top, side, orient):
             got = side() if callable(side) else side
             if got:
                 from validator import led_side
-                job["pair"] = led_side.read(top, got[0], orient)
+                job["pair"] = led_side.read(top, got[0], orient, model=model)
         except Exception:
             job["pair"] = None
     job["thread"] = threading.Thread(target=go, daemon=True)
@@ -810,7 +817,17 @@ def _snap(plan_, readings, geo):
     return done
 
 
-def check(lesson_id, step, photos, state=None, keep=None, side=None):
+def check(lesson_id, step, photos, state=None, keep=None, side=None, plan=None):
+    """plan: the learner's plan from the app ('max', 'base'): which model checks (gather/plans.py)."""
+    from gather import plans
+    token = plans.use(plan)
+    try:
+        return _check(lesson_id, step, photos, state, keep, side)
+    finally:
+        plans.done(token)
+
+
+def _check(lesson_id, step, photos, state=None, keep=None, side=None):
     """The whole check of one step: plan, Haiku's look, the verdict. The legs Haiku cannot read go straight to Opus,
     on the same photo (no retake); only a leg Opus cannot read either asks the learner for a closer photo.
     Returns the verdict with `asks` (what to tell or ask the learner), `say` (for the tutor) and the cost.

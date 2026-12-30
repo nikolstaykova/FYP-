@@ -6,7 +6,9 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/bouncy.dart';
 import 'connect.dart';
+import '../pip/pip.dart';
 import '../progress.dart';
+import 'profile.dart';
 import '../session/session.dart';
 
 /// Home (30 Dec 2026 redesign): a big title, the lesson in progress to continue, then every lesson as a tile,
@@ -63,10 +65,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text('Lessons', style: t.displaySmall?.copyWith(fontSize: 34)),
                     ]),
                   ),
-                  IconButton(
-                    tooltip: 'Server',
-                    icon: const Icon(Icons.settings_outlined, color: Pq.faint),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectScreen())),
+                  // the profile: completed lessons, plan, Pip's voice, level (and the server)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8, bottom: 4),
+                    child: Bouncy(
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
+                        if (mounted) setState(() {});
+                      },
+                      child: Semantics(
+                        button: true,
+                        label: 'Profile',
+                        child: CircleAvatar(
+                          radius: 19,
+                          backgroundColor: Pq.blue,
+                          child: Text(Pip.name.isEmpty ? '?' : Pip.name.characters.first.toUpperCase(),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 17)),
+                        ),
+                      ),
+                    ),
                   ),
                 ]),
               ),

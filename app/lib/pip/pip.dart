@@ -84,6 +84,8 @@ class Pip extends ChangeNotifier {
   static String name = '';
   static String level = ''; // beginner, some, advanced
   static String voice = ''; // Gemini Live voice the learner picked ('' = the server's default)
+  static String plan = ''; // the learner's plan: 'base' (Gemini 4 Argon checks) or 'max' (GPT-6.3 Astra); sent with checks
+  static bool profileDone = false; // the profile was set up once (name, level, voice, plan); changed later in Profile
 
   /// The voices to pick from: (name, how it sounds). Google's own words for them, shortened.
   static const voices = [
@@ -114,6 +116,8 @@ class Pip extends ChangeNotifier {
     name = p.getString('quest.name') ?? '';
     level = p.getString('quest.level') ?? '';
     voice = p.getString('quest.voice') ?? '';
+    plan = p.getString('quest.plan') ?? '';
+    profileDone = p.getBool('quest.profile') ?? false;
   }
 
   static Future<void> saveMe() async {
@@ -121,6 +125,8 @@ class Pip extends ChangeNotifier {
     await p.setString('quest.name', name);
     await p.setString('quest.level', level);
     await p.setString('quest.voice', voice);
+    await p.setString('quest.plan', plan);
+    await p.setBool('quest.profile', profileDone);
   }
 
   // ---- shared

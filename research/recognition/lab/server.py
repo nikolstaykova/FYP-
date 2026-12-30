@@ -497,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
                 def run():
                     try:
                         job['result'] = step_check.check(body['lesson'], body['step'], photos, body.get('state') or {},
-                                                         keep=d, side=wait_side)
+                                                         keep=d, side=wait_side, plan=body.get('plan'))
                     except Exception as e:
                         job['result'] = {'verdict': 'error', 'say': f'{e}'}
                     (d / 'result.json').write_text(json.dumps({'lesson': body['lesson'], 'step': body['step'],
@@ -534,7 +534,7 @@ class Handler(BaseHTTPRequestHandler):
                     save_photo(ph['data'], d / f'side_{i}.jpg', ph.get('crop'))
                     side.append(str(d / f'side_{i}.jpg'))
                 res = step_check.check(body['lesson'], body['step'], photos, body.get('state') or {}, keep=d,
-                                       side=side or None)
+                                       side=side or None, plan=body.get('plan'))
                 (d / 'result.json').write_text(json.dumps({'lesson': body['lesson'], 'step': body['step'], **res}, indent=1))
                 return self.send(200, res)
             if u.path == '/api/tutor/look':  # Pip's look tool: a photo and a question, Haiku answers

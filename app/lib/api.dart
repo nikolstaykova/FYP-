@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'client_stub.dart' if (dart.library.io) 'client_io.dart';
 import 'models.dart';
+import 'pip/pip.dart';
 
 class ApiError implements Exception {
   ApiError(this.message);
@@ -153,6 +154,7 @@ class Api {
       ((await _post('/api/validate/step/start', {
         'lesson': lesson,
         'step': step,
+        if (Pip.plan.isNotEmpty) 'plan': Pip.plan, // the learner's plan: which model checks
         'state': state,
         'photos': [for (final p in photos) {'data': _dataUrl(p.bytes), 'crop': ?p.cropOrNull}],
       })) as Map<String, dynamic>)['job'] as String;
@@ -169,6 +171,7 @@ class Api {
       (await _post('/api/validate/step', {
         'lesson': lesson,
         'step': step,
+        if (Pip.plan.isNotEmpty) 'plan': Pip.plan, // the learner's plan: which model checks
         'state': state,
         'photos': [for (final p in photos) {'data': _dataUrl(p.bytes), 'crop': ?p.cropOrNull}],
         if (side != null) 'side': [for (final p in side) {'data': _dataUrl(p.bytes), 'crop': ?p.cropOrNull}],

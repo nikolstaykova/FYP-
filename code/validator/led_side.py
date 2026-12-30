@@ -59,7 +59,7 @@ def around(top_photo, orient=None):
     return list(range(a - 4, b + 5))
 
 
-def read(top_photo, side_photo, orient=None):
+def read(top_photo, side_photo, orient=None, model=None):
     try:
         cols = around(top_photo, orient)
         with _lock:
@@ -69,7 +69,7 @@ def read(top_photo, side_photo, orient=None):
         return None
     if not t.get("closeup") or not s.get("closeup") or not s.get("trusted"):
         return None
-    out, st, _ = ask(MODEL, [(t["closeup"], "image/jpeg"), (s["closeup"], "image/jpeg")], Q, max_tokens=3000,
+    out, st, _ = ask(model or MODEL, [(t["closeup"], "image/jpeg"), (s["closeup"], "image/jpeg")], Q, max_tokens=3000,
                      effort="low")
     i, j = out.find("{"), out.rfind("}")
     try:

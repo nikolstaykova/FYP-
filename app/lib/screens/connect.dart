@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../api.dart';
+import '../pip/pip.dart';
 import '../theme.dart';
 import '../widgets/bouncy.dart';
 import 'home.dart';
+import 'profile.dart';
 
 /// First launch: paste the link the parts server prints ("On your phone (same Wi-Fi): https://...?key=...").
 class ConnectScreen extends StatefulWidget {
@@ -41,7 +43,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
       await Api.instance.save(_link.text);
       await Api.instance.lessons(fresh: true); // proves the address and the key
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => Pip.profileDone ? const HomeScreen() : const ProfileSetupScreen()), (_) => false);
     } catch (e) {
       setState(() => _error = e is ApiError ? e.message : "Can't reach the server. Is it running, and on the same Wi-Fi?");
     } finally {

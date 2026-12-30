@@ -7,6 +7,7 @@ import 'client_stub.dart' if (dart.library.io) 'client_io.dart';
 import 'pip/pip.dart';
 import 'screens/connect.dart';
 import 'screens/home.dart';
+import 'screens/profile.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -27,6 +28,7 @@ class PartsQuestApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
-        home: Api.instance.ready ? const HomeScreen() : const ConnectScreen(),
+        // the profile is set up once (name, level, Pip's voice, plan); then Home, and Profile to change it
+        home: !Api.instance.ready ? const ConnectScreen() : Pip.profileDone ? const HomeScreen() : const ProfileSetupScreen(),
       );
 }
