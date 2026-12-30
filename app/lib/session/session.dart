@@ -973,16 +973,20 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       child: Scaffold(
         backgroundColor: full ? Colors.black : null,
         appBar: full ? null : AppBar(
-          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
-            Text(Pip.name.isEmpty ? Pq.kindLabel(s) : 'Hi, ${Pip.name}${Pip.level.isEmpty ? '' : ' · ${_levelName[Pip.level]}'}',
-                style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w700)),
-          ]),
+          centerTitle: _stage == Stage.build,
+          title: _stage == Stage.build && _b != null
+              ? Text('${_lego ? 'Card' : 'Step'} ${_i + 1} of ${_b!.steps.length}',
+                  style: const TextStyle(fontSize: 15, color: Pq.muted, fontWeight: FontWeight.w500))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+                  Text(Pip.name.isEmpty ? Pq.kindLabel(s) : 'Hi, ${Pip.name}${Pip.level.isEmpty ? '' : ' · ${_levelName[Pip.level]}'}',
+                      style: const TextStyle(fontSize: 12, color: Pq.muted, fontWeight: FontWeight.w500)),
+                ]),
           actions: [_Menu(pip: pip, onLevel: _setLevel)],
         ),
         body: Stack(children: [
           Column(children: [
-            if (_stage != Stage.camera) _Track(stage: _stage, lego: _lego, color: c),
+            if (_stage != Stage.camera && _stage != Stage.build) _Track(stage: _stage, lego: _lego, color: c),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 320),
@@ -994,7 +998,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
                 child: KeyedSubtree(key: ValueKey(_stage), child: _body(c)),
               ),
             ),
-            if (!full) PipBar(pip: pip, onStart: _startPip),
+            if (!full && _stage != Stage.build) PipBar(pip: pip, onStart: _startPip),
           ]),
           Align(
             alignment: Alignment.topCenter,
@@ -1424,7 +1428,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     final t = Theme.of(context).textTheme;
     final first = find && !b.steps.take(_i).any((x) => !x.isGather);
     return Stack(children: [
-      ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 110), children: [
+      ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 140), children: [
         _Dots(steps: b.steps, at: _i, done: _done, lego: _lego, color: c, onTap: (k) {
           final stop = _uncheckedBefore(k);
           if (stop != null) {
@@ -1443,19 +1447,17 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
             child: GestureDetector(
               onTap: () => _zoom(_api.link(st.picture!)),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(28),
                 child: ColoredBox(
-                  color: Colors.white,
-                  child: Image.network(_api.link(st.picture!), fit: BoxFit.contain, height: 260, width: double.infinity),
+                  color: Pq.card,
+                  child: Image.network(_api.link(st.picture!), fit: BoxFit.contain, height: 300, width: double.infinity),
                 ),
               ),
             ),
           ),
-        Text('${_lego ? 'Card' : 'Step'} $n of ${b.steps.length}', style: TextStyle(color: c, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(st.title, style: t.headlineMedium),
+        Text(st.title, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
         const SizedBox(height: 8),
-        _ColText(text: st.text, cols: _colsAll, swaps: _swaps, style: t.bodyLarge?.copyWith(height: 1.4)),
+        _ColText(text: st.text, cols: _colsAll, swaps: _swaps, style: t.bodyLarge?.copyWith(height: 1.45, color: Pq.muted, fontSize: 17)),
         if ((st.goal ?? '').isNotEmpty) ...[
           const SizedBox(height: 10),
           Container(
@@ -1561,21 +1563,6 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
             },
           ),
         ],
-        if (st.hints.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Card(
-              child: ExpansionTile(
-                shape: const Border(),
-                leading: const Icon(Icons.tips_and_updates_rounded, color: Pq.booklet),
-                title: const Text('Stuck? Hints', style: TextStyle(fontWeight: FontWeight.w700)),
-                children: [
-                  for (final h in st.hints)
-                    ListTile(dense: true, leading: const Text('•'), title: _ColText(text: h, cols: _colsAll, swaps: _swaps)),
-                ],
-              ),
-            ),
-          ),
         if (st.code != null) ...[
           const SizedBox(height: 12),
           Container(
@@ -1603,46 +1590,133 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
           ),
         ],
       ]),
-      _bottom(Row(children: [
-        if (n > 1) ...[
-          _RoundBtn(
-            icon: Icons.arrow_back_rounded,
-            label: '',
-            dark: false,
-            onTap: () {
-              _showStep(n - 1);
-              _toldStep('The learner tapped Back', n - 1);
-            },
-          ),
-          const SizedBox(width: 10),
-        ],
-        Expanded(
-          child: BigButton(
-            label: _checkable(st) && !_passed.contains(n) ? 'Done: check it' : n == b.steps.length ? 'Finish' : find ? 'Got them: build' : 'Done: next',
-            icon: n == b.steps.length ? Icons.emoji_events_rounded : Icons.arrow_forward_rounded,
-            color: c,
-            onTap: () {
-              if (_checkable(st) && !_passed.contains(n)) {  // the check comes first: it cannot be skipped
-                setState(() => _stepPending = true);
-                _openCamera();
-                _tell('(The learner tapped Next on step $n, which has not been checked yet: they are taking a NEW photo '
-                    'of the board now. NO RESULT YET: do not say whether it is right; the result comes to you.)');
-                return;
-              }
-              _done.add(n);
-              if (n >= b.steps.length) {
-                runTool('finish_lesson', {});
-                _tell('(The learner tapped Finish: the lesson is complete.)');
-                return;
-              }
-              _showStep(n + 1);
-              _toldStep('The learner tapped Next: ${_lego ? 'card' : 'step'} $n is done', n + 1);
-            },
+      // Pip's words over the step while Pip speaks (its bar is hidden on a build step)
+      if (pip.state == PipState.speaking && _pipSaid() != null)
+        Positioned(
+          right: 16,
+          left: 70,
+          bottom: 112,
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 280),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(18), topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(6)),
+                border: Border.all(color: const Color(0xFFE3EBFA)),
+                boxShadow: [BoxShadow(color: const Color(0xFF003CA0).withValues(alpha: 0.15), blurRadius: 20, offset: const Offset(0, 6))],
+              ),
+              child: Text(_pipSaid()!, maxLines: 4, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, height: 1.35, color: Pq.ink)),
+            ).animate().fadeIn(duration: 180.ms).slideY(begin: 0.15),
           ),
         ),
-      ])),
+      Positioned(
+        left: 12,
+        right: 12,
+        bottom: 14,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 84,
+            child: Row(children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: st.hints.isNotEmpty
+                      ? TextButton(onPressed: () => _hints(st), child: const Text('Hint', style: TextStyle(fontSize: 16, color: Pq.muted)))
+                      : n > 1
+                          ? TextButton(
+                              onPressed: () {
+                                _showStep(n - 1);
+                                _toldStep('The learner tapped Back', n - 1);
+                              },
+                              child: const Text('Back', style: TextStyle(fontSize: 16, color: Pq.muted)))
+                          : const SizedBox.shrink(),
+                ),
+              ),
+              if (_checkable(st) && !_passed.contains(n))
+                _Shutter(
+                  busy: _checkingStep,
+                  onTap: () {
+                    // the check comes first: it cannot be skipped
+                    setState(() => _stepPending = true);
+                    _openCamera();
+                    _tell('(The learner tapped the camera button on step $n, which has not been checked yet: they are taking a NEW photo '
+                        'of the board now. NO RESULT YET: do not say whether it is right; the result comes to you.)');
+                  },
+                )
+              else
+                Bouncy(
+                  onTap: () {
+                    _done.add(n);
+                    if (n >= b.steps.length) {
+                      runTool('finish_lesson', {});
+                      _tell('(The learner tapped Finish: the lesson is complete.)');
+                      return;
+                    }
+                    _showStep(n + 1);
+                    _toldStep('The learner tapped Next: ${_lego ? 'card' : 'step'} $n is done', n + 1);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
+                    decoration: BoxDecoration(color: Pq.ink, borderRadius: BorderRadius.circular(30)),
+                    child: Text(n == b.steps.length ? 'Finish' : find ? 'Got them' : 'Next',
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Bouncy(
+                      onTap: () => !pip.on ? _startPip() : pip.state == PipState.speaking ? pip.hush() : _pipControls(),
+                      child: Orb(state: pip.state, size: 52),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
     ]);
   }
+
+  /// What Pip is saying now (its last line), for the bubble on a build step.
+  String? _pipSaid() {
+    final l = pip.lines.where((x) => x.who == 'tutor').lastOrNull;
+    final t = l?.text.trim() ?? '';
+    return t.isEmpty ? null : t;
+  }
+
+  void _hints(LessonStep st) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Hints', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              for (final h in st.hints)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _ColText(text: h, cols: _colsAll, swaps: _swaps, style: const TextStyle(fontSize: 16, height: 1.4)),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  void _pipControls() => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (_) => PipBar(pip: pip, onStart: _startPip),
+      );
 
   Widget _doneView(Color c) => Center(
         child: Padding(
@@ -1774,31 +1848,26 @@ class _Dots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 38,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: steps.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 6),
-          itemBuilder: (_, i) {
-            final on = i == at, ok = done.contains(i + 1);
-            final gather = lego && steps[i].isGather;
-            return Bouncy(
-              onTap: () => onTap(i + 1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: on ? 46 : 34,
-                decoration: BoxDecoration(
-                  color: on ? color : ok ? Pq.have.withValues(alpha: 0.18) : color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+        height: 22,
+        child: Row(children: [
+          for (var i = 0; i < steps.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i + 1),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: steps.length > 30 ? 0.5 : 3, vertical: 9),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    decoration: BoxDecoration(
+                      color: i <= at || done.contains(i + 1) ? Pq.blue : const Color(0xFFD1D1D6),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: gather
-                    ? Icon(Icons.shopping_basket_rounded, size: 17, color: on ? Colors.white : color)
-                    : Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: on ? Colors.white : ok ? Pq.have : color)),
               ),
-            );
-          },
-        ),
+            ),
+        ]),
       );
 }
 
@@ -2115,4 +2184,36 @@ class _TellWhereState extends State<_TellWhere> {
       ]),
     );
   }
+}
+
+
+/// The round camera button of a build step (the phone's camera app): checks the step from a new photo.
+class _Shutter extends StatelessWidget {
+  const _Shutter({required this.onTap, this.busy = false});
+
+  final VoidCallback onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Check this step with a photo',
+        child: Bouncy(
+          onTap: busy ? null : onTap,
+          child: Container(
+            width: 78,
+            height: 78,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Pq.ink, width: 4)),
+            alignment: Alignment.center,
+            child: Container(
+              width: 62,
+              height: 62,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Pq.ink),
+              child: busy
+                  ? const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 26),
+            ),
+          ),
+        ),
+      );
 }
