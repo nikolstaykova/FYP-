@@ -265,8 +265,51 @@ def score_pins(which):
     print(f"{which} pins: {right}/{total}")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] != ["led_pairs"]:
     a = sys.argv[1:]
     {"flats": lambda: flats(), "pin_flats": lambda: pin_flats(), "detect": lambda: detect(*a[1:3]),
      "score": lambda: score(a[1]), "score_pins": lambda: score_pins(a[1]), "led_flats": lambda: led_flats(),
      "score_leds": lambda: score_leds(a[1])}[a[0]]()
+
+
+def led_pairs():
+    """The LED pairs, both photos straightened onto the board by code (led_side._straight, as the step check), with
+    each pixel column's board column and both legs' holes (the labelled columns, at the labelled row)."""
+    import cv2
+    sys.path.insert(0, str(ROOT / "code"))
+    from validator import led_side, geometry as G
+    D = ROOT / "data/leds/pairs"
+    out = WORK / "led_pairs"
+    out.mkdir(parents=True, exist_ok=True)
+    meta = {}
+    for key, v in json.loads((D / "labels.json").read_text()).items():
+        if v.get("not_pair") or not v.get("long"):
+            continue
+        entry = {"truth": sorted([v["long"], v["short"]]), "views": {}}
+        for view in ("top", "side"):
+            flat, info, shift = led_side._straight(D / "jpg" / f"{v[view]}.jpg")
+            if flat is None:
+                continue
+            h, w = flat.shape[:2]
+            col = [[G.label(round(info["idx_of"](x)), k, shift) for x in range(w)] for k in (0, 1)]
+            half = [info["half_of"](y) for y in range(h)]
+            # the labelled half: which k holds it (geometry's upper half is "top" unless the board was turned)
+            k = 0 if v.get("half", "t") == "t" else 1
+            a, b = sorted(info["yr"][k])
+            rows = "abcde" if k == 0 else "fghij"
+            r = rows.find(str(v.get("row", "c")).lower())
+            y = a + (b - a) * (r if r >= 0 else 2) / 4
+            pts = []
+            for c in entry["truth"]:
+                xs = [x for x, cc in enumerate(col[k]) if cc == c]
+                if xs:
+                    pts.append(((min(xs) + max(xs)) / 2, y))
+            cv2.imwrite(str(out / f"{key}_{view}.jpg"), flat)
+            entry["views"][view] = {"col": col, "half": half, "points": pts, "k": k}
+        meta[key] = entry
+    (out / "meta.json").write_text(json.dumps(meta))
+    print(len(meta), "pairs;", sum(len(e["views"]) for e in meta.values()), "photos straightened")
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["led_pairs"]:
+    led_pairs()
