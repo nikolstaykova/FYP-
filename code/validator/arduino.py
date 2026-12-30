@@ -370,10 +370,11 @@ def shots(lesson_id, step):
 SPLIT = os.environ.get("PINPOINT_ONE_LOOK") != "1"
 
 
-def look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None):
+def look(photos, plan_, state=None, model=None, keys=None, zoomed=None):
     """The model's reading of the photos: ({key: answer}, moved, stats). keys: only these legs (a second look).
     zoomed: zoom()'s close-ups of the board and the Arduino; the model sees them, then the whole photo.
     With SPLIT, one small question per part, all at once (only that part's close-ups)."""
+    model = model or FIRST  # read when called (a default of FIRST was fixed at import: a test setting FIRST had no effect)
     legs = [x for x in plan_["legs"] if not keys or x["key"] in keys]
     # one question per part (a part's legs together: asked apart, the two questions could not agree which leg is
     # "one" and which "the other", 30 Dec: a resistor's 35 and 39 swapped), a wire's Arduino end apart from its board
@@ -398,10 +399,11 @@ def look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None):
     return _look(photos, plan_, state, model, keys, zoomed, only=("pin" if one[1] else "board") if one else None)
 
 
-def _look(photos, plan_, state=None, model=FIRST, keys=None, zoomed=None, only=None):
+def _look(photos, plan_, state=None, model=None, keys=None, zoomed=None, only=None):
     """One question to the model. only: the kind of part asked about ("pin": only the Arduino's close-ups; a board
     part: only the board's), None: every close-up and every photo."""
     from gather import gather_vlm as vlm
+    model = model or FIRST
     p = dict(plan_, legs=[x for x in plan_["legs"] if not keys or x["key"] in keys])
     z = dict(zoomed or {})
     if only == "pin":

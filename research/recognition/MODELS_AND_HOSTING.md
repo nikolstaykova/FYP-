@@ -257,3 +257,36 @@ The same tests, per-part step check, one run each (for orientation; the Claude m
   matters more than one pin in 43; OpenAI **GPT-6.3 Astra** (all pins, fastest on average, but about 4x the price of
   Sol), GPT-6.2 Sol as the cheaper one (41/43).
 - Before any is used: three runs each (as for Claude), and a direct key from Google / OpenAI timed, not only OpenRouter.
+
+
+### 9.1 Correction, and the real numbers (30 Dec, later)
+
+**The real-step rows above for every model except Opus 5.6 were wrong:** `validator/arduino.py look()` took its model
+as a default fixed at import (`model=FIRST`), so a test setting `arduino.FIRST` changed only the second look and the
+LED side photo; the main read was Opus 5.6 every time (that is why they all scored alike and cost the same). Fixed
+(the model is read when the function runs; checked: a Sonnet run asks only Sonnet). The pin, LED and wire tests
+were not affected (they pass the model directly), nor was the one-question vs per-part comparison (both Opus 5.6).
+Section 7's Sonnet 5.6, Fable and Opus 5.5 real-step rows are therefore Opus 5.6 too: to re-run.
+
+Real steps again, each model really reading (one run each, per part):
+
+| Model | Real steps (10) right | Median wait | Slowest step | Cost a step | Price a lesson (5-11 steps, ~7) |
+|---|---|---|---|---|---|
+| *Opus 5.6 (three runs)* | *70%* | *~13 s* | *~30 s* | *8 cents* | *~55 cents* |
+| **GPT-6.2 Sol** | 12/18 | **5.5 s** | **7.8 s** | 3.1 cents | ~22 cents |
+| GPT-6.3 Astra | **14/18** | 6.7 s | 13.5 s | 11.7 cents | ~80 cents |
+| **Gemini 4 Argon** | 13/18 | 7.9 s | 10.1 s | 3.2 cents | ~22 cents |
+| Gemini 4 Hydrogen | 12/18 | 11.2 s | 17.4 s | 2.4 cents | ~17 cents |
+
+## 10. The quick job: the parts first look (30 Dec, `kit_test.py`, 9 kit photos, 50 lesson parts)
+
+| Model | Parts right | Average look | Cost a look |
+|---|---|---|---|
+| **Claude Haiku 5.5** (in the app) | 40/50 | **9.6 s** | 0.15 cents |
+| GPT-6 Luna | 37/50 | 10.5 s | **0.11 cents** |
+| Gemini 4 Hydrogen | **45/50** | 18.8 s | 2.8 cents |
+| GPT-6.2 Sol | **45/50** | 22.2 s | 2.4 cents |
+
+The big models name more parts right but take twice as long (the crowded Elegoo kit photo: 25-45 s); Haiku and Luna
+are the fast, cheap pair (both miss the box-art photo: Haiku 0/5, Luna 1/5). No fast Gemini for this yet (3.8 Flash
+was too slow on the step tests).

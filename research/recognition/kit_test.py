@@ -63,7 +63,9 @@ ONCE = {'standalone-switches': {'led': 1, 'pushbutton': 1, 'crystal': 1}}
 def look_nvidia(photos, lesson_id, model):
     """The look step with an NVIDIA or Gemini VLM: the same instruction as Claude gets, answer as JSON, same fields."""
     from gather import gather
-    if model.startswith('gemini'):
+    if '/' in model and not model.startswith('nvidia/'):  # maker/model on OpenRouter (30 Dec: Gemini 4, GPT-6)
+        from gather.gather_vlm import ask
+    elif model.startswith('gemini'):
         from gemini_bench import ask
     elif model.startswith('claude-'):
         from anthropic_bench import ask
@@ -99,7 +101,7 @@ def run(name, model):
     from gather import gather
     photos, lesson_id, want = CASES[name]
     t0 = time.monotonic()
-    if model.startswith(('nvidia/', 'gemini', 'claude-')):
+    if model.startswith(('nvidia/', 'gemini', 'claude-')) or '/' in model:
         seen, stats = look_nvidia([KIT / p for p in photos], lesson_id, model)
         res = gather.check(lesson_id, [KIT / p for p in photos], seen=seen)
         res['look'] = stats
