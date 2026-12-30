@@ -15,6 +15,9 @@ the model only where code is not sure: Opus 21/21 columns, Haiku 18/21.
 Board: the learner's 830-hole board, 65 hole columns, printed 0 ... 60 with the number = hole column - 3; the bottom
 half is printed the other way round (60 at the left). printed_shift checks the numbers against the printed marks.
 """
+import os
+import pathlib
+
 import cv2
 import numpy as np
 
@@ -210,7 +213,133 @@ def label(idx, k, shift=(0, 0)):
     return i - LABEL_OFFSET if k == 0 else (COLUMNS - i + 1) - LABEL_OFFSET
 
 
-def printed_shift(flat, info):
+DIGITS = pathlib.Path(os.environ.get("PINPOINT_DATA_DIR", pathlib.Path(__file__).resolve().parents[2] / "data")) / "board_refs" / "breadboard_digits.npz"
+_digits = None
+
+
+def _number_band(gray, info, k):
+    """The top y of the strip with the printed numbers just outside half k (as printed_shift finds it), or None."""
+    cell = info["cell"]
+    a, b = info["yr"][k]
+    lo_, hi_ = (a - 3.5 * cell, a + 0.5 * cell) if k == 0 else (b - 0.5 * cell, b + 3.5 * cell)
+    best = None
+    for y0 in np.arange(max(0, lo_), max(0, hi_ - 0.8 * cell), cell / 6):
+        band = gray[int(y0):int(y0 + 0.8 * cell)]
+        if band.shape[0] < 5:
+            continue
+        bw = cv2.adaptiveThreshold(band, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, int(cell) | 1, 18)
+        bw = cv2.dilate(bw, cv2.getStructuringElement(cv2.MORPH_RECT, (int(cell * 0.45), 1)))
+        n, _, st, cen = cv2.connectedComponentsWithStats(bw, 8)
+        marks = [cen[i][0] for i in range(1, n) if 0.3 * cell < st[i, cv2.CC_STAT_WIDTH] < 1.6 * cell
+                 and st[i, cv2.CC_STAT_HEIGHT] > 0.3 * cell]
+        if 8 <= len(marks) <= 16:
+            res = [((info["idx_of"](x) - 3) + 2.5) % 5 - 2.5 for x in marks]
+            spread = float(np.median(np.abs(np.array(res) - np.median(res))))
+            if best is None or spread < best[0]:
+                best = (spread, y0)
+    return None if best is None or best[0] > 0.35 else best[1]
+
+
+def _number_patch(gray, info, k, y0, x):
+    """The printed number centred at pixel column x on half k's number strip, as a small normalised patch."""
+    cell = info["cell"]
+    x0, x1 = int(x - 0.9 * cell), int(x + 0.9 * cell)
+    if x0 < 0 or x1 > gray.shape[1]:
+        return None
+    p = cv2.resize(gray[int(y0):int(y0 + 0.8 * cell), x0:x1], (48, 22)).astype(np.float32)
+    p -= p.mean()
+    n = np.linalg.norm(p)
+    return p / n if n > 1e-6 else None
+
+
+def _label_x(info, k, shift, label_):
+    """The pixel x of the middle of the hole column our numbering calls label_ on half k (or None)."""
+    xs = info.get("_xs")
+    if xs is None:  # each pixel column's hole column, once per board (the numbering can run either way)
+        w = int(info["cell"] * (info["last"] - info["first"] + 8))
+        xs = info["_xs"] = [round(info["idx_of"](x)) for x in range(w)]
+    hit = [x for x, idx in enumerate(xs) if label(idx, k, shift) == label_]
+    if not hit:
+        return None
+    return (min(hit) + max(hit)) / 2 if max(hit) - min(hit) < 2 * info["cell"] else None
+
+
+def digit_shift(flat, info, shift):
+    """printed_shift sees where the printed numbers are, but only modulo 5 (they are printed every 5), so a count 5 or
+    10 off passes it (30 Dec: 4 of 58 photos with an end of the board outside the picture were numbered 10 off). Here
+    each printed number is compared with saved examples of this board's numbers (breadboard_digits.npz, made by
+    make_digit_refs): a 20 does not look like a 30. Returns how many columns each half's numbering is out (a multiple
+    of 5, usually 0), and how sure (the score margin)."""
+    global _digits
+    if _digits is None:
+        _digits = dict(np.load(DIGITS)) if DIGITS.exists() else {}
+    if not _digits:
+        return (0, 0), (0.0, 0.0)
+    gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
+    halves = []
+    for k in (0, 1):
+        y0 = _number_band(gray, info, k)
+        score = {}
+        if y0 is not None:
+            for d in (-10, -5, 0, 5, 10):
+                vals = []
+                for L in range(0, 65, 5):
+                    x = _label_x(info, k, shift, L)
+                    t = _digits.get(f"{k}_{L + d}")
+                    if x is None or t is None:
+                        continue
+                    p = _number_patch(gray, info, k, y0, x)
+                    if p is not None:
+                        vals.append(float((p * t).sum()))
+                if len(vals) >= 3:
+                    score[d] = float(np.mean(vals))
+        halves.append(score)
+    # one board, one count: the holes are counted along both halves at once, so if the upper half's numbers read d
+    # more than ours, the lower half's (printed the other way) read d less (30 Dec: IMG_3379, unclear on one half,
+    # clear on the other). At most 10 out: a larger shift won by a few edge numbers (IMG_3375 read 15 for 10).
+    both = {}
+    for d in (-10, -5, 0, 5, 10):
+        v = [h[x] for h, x in ((halves[0], d), (halves[1], -d)) if x in h]
+        if v:
+            both[d] = float(np.mean(v))
+    if 0 not in both:
+        return (0, 0), (0.0, 0.0)
+    best = max(both, key=both.get)
+    margin = both[best] - both[0]
+    d = best if best != 0 and margin > 0.05 else 0
+    return (d, -d), (round(margin, 3), round(margin, 3))
+
+
+def make_digit_refs(photos):
+    """Saved examples of this board's printed numbers, from straightened photos whose numbering is known right:
+    each half's number at each printed column, averaged. Writes DIGITS."""
+    acc = {}
+    for ph in photos:
+        flat, info = flat_board(str(ph))
+        if flat is None:
+            continue
+        shift, _ = printed_shift(flat, info, digits=False)
+        gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
+        for k in (0, 1):
+            y0 = _number_band(gray, info, k)
+            if y0 is None:
+                continue
+            for L in range(0, 65, 5):
+                x = _label_x(info, k, shift, L)
+                p = None if x is None else _number_patch(gray, info, k, y0, x)
+                if p is not None:
+                    acc.setdefault(f"{k}_{L}", []).append(p)
+    refs = {}
+    for key, ps in acc.items():
+        m = np.mean(ps, axis=0)
+        m -= m.mean()
+        refs[key] = m / max(np.linalg.norm(m), 1e-6)
+    DIGITS.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(DIGITS, **refs)
+    return {k: len(v) for k, v in acc.items()}
+
+
+def printed_shift(flat, info, digits=True):
     """Do our column numbers sit under the board's own printed numbers (0, 5, 10 ... 60)? The printed numbers are a
     line of about 13 dark marks just outside each half (a line of holes has 65). Slide a strip over the 3 rows outside
     each half, keep the strip whose marks look like that, and compare the marks with the columns our numbering puts
@@ -243,6 +372,9 @@ def printed_shift(flat, info):
         else:
             shifts.append(int(round(float(np.median(best[1])))))
             used.append(len(best[1]))
+    if digits:  # 5 or 10 out: the printed numbers' shapes (digit_shift); upper half counts up, lower counts down
+        d, _ = digit_shift(flat, info, tuple(shifts))
+        shifts = [shifts[0] - d[0], shifts[1] + d[1]]  # both move the hole count by d[0] (d[1] = -d[0])
     return tuple(shifts), tuple(used)
 
 
