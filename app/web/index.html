@@ -101,6 +101,9 @@
       if (p && p.catch) p.catch(function () { report && report('blocked'); });
     };
     window.pipStopUrl = function () { if (window.__pipSample) window.__pipSample.pause(); };
+    // Pip's live voice uses Web Audio, which an iPhone mutes with the silent switch on; play it like a media app
+    // instead (Safari 17 and later; other browsers ignore it)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
