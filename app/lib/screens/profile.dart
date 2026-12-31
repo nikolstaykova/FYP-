@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../pip/audio.dart';
 import '../pip/pip.dart';
 import '../progress.dart';
 import '../theme.dart';
@@ -164,15 +165,48 @@ class LevelPicker extends StatelessWidget {
       ]);
 }
 
-class VoicePicker extends StatelessWidget {
+/// Pip's voices, each with a play button: a short hello in that voice (made once by the server, then instant).
+class VoicePicker extends StatefulWidget {
   const VoicePicker({super.key, required this.value, required this.onPick});
 
   final String value;
   final void Function(String) onPick;
 
   @override
+  State<VoicePicker> createState() => _VoicePickerState();
+}
+
+class _VoicePickerState extends State<VoicePicker> {
+  static final _player = PcmPlayer();
+  String? _loading;
+
+  Future<void> _play(String voice) async {
+    PcmPlayer.prime(); // in the tap: the browser lets the sound play
+    _player.flush();
+    setState(() => _loading = voice);
+    try {
+      _player.push(await Api.instance.voiceSample(voice));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _loading = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Column(children: [
-        for (final (name, how) in Pip.voices) _Choice(selected: value == name, title: name, subtitle: how, onTap: () => onPick(name)),
+        for (final (name, how) in Pip.voices)
+          _Choice(
+            selected: widget.value == name,
+            title: name,
+            subtitle: how,
+            onTap: () {
+              widget.onPick(name);
+              _play(name); // choosing a voice plays it too
+            },
+            onPlay: () => _play(name),
+            playing: _loading == name,
+          ),
       ]);
 }
 
@@ -194,13 +228,16 @@ class PlanPicker extends StatelessWidget {
 }
 
 class _Choice extends StatelessWidget {
-  const _Choice({required this.selected, required this.title, required this.subtitle, required this.onTap, this.badge});
+  const _Choice({required this.selected, required this.title, required this.subtitle, required this.onTap, this.badge,
+      this.onPlay, this.playing = false});
 
   final bool selected;
   final String title;
   final String subtitle;
   final String? badge;
   final VoidCallback onTap;
+  final VoidCallback? onPlay; // a voice: hear it
+  final bool playing;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -233,6 +270,14 @@ class _Choice extends StatelessWidget {
                   Text(subtitle, style: const TextStyle(color: Pq.muted, height: 1.35)),
                 ]),
               ),
+              if (onPlay != null)
+                IconButton(
+                  tooltip: 'Hear $title',
+                  onPressed: onPlay,
+                  icon: playing
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Pq.blue))
+                      : const Icon(Icons.play_circle_fill_rounded, color: Pq.blue, size: 30),
+                ),
               Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined, color: selected ? Pq.blue : const Color(0xFFC7C7CC)),
             ]),
           ),

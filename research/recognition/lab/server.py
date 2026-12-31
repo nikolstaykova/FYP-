@@ -400,6 +400,13 @@ class Handler(BaseHTTPRequestHandler):
                     and str(f).startswith(str((ROOT / 'data/lessons/booklet').resolve()))):
                 return self.send(404, {'error': 'not found'})
             return self.send(200, f.read_bytes(), 'image/png' if f.suffix == '.png' else 'image/jpeg')
+        if u.path == '/api/tutor/voice':  # a short hello in one of Pip's voices (16-bit PCM, 24 kHz), to choose it
+            from tutor import live
+            q = parse_qs(u.query)
+            try:
+                return self.send(200, live.voice_sample((q.get('voice') or ['Achernar'])[0]), 'application/octet-stream')
+            except Exception as e:
+                return self.send(502, {'error': f'{e}'})
         if u.path == '/api/models':
             have = env_keys()
             return self.send(200, [{'id': m, 'label': lab, 'price': p, 'ready': k in have, 'key': k}

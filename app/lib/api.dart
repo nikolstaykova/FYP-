@@ -146,6 +146,13 @@ class Api {
               {'lesson': lesson, 'photo': _dataUrl(photo.bytes), 'crop': ?photo.cropOrNull, 'question': question}))
           as Map<String, dynamic>;
 
+  /// A short hello in one of Pip's voices (16-bit PCM at 24 kHz), to hear it before choosing it.
+  Future<Uint8List> voiceSample(String voice) async {
+    final r = await _client.get(url('/api/tutor/voice', {'voice': voice})).timeout(const Duration(seconds: 60));
+    if (r.statusCode != 200) throw ApiError("Couldn't load that voice");
+    return r.bodyBytes;
+  }
+
   /// After a build step: photos of the board, and is every leg where it should be? (code/validator)
   /// state: the learner's places so far ({"where": {lesson place: theirs}}), sent back updated.
   /// An LED step: the photo from above goes now and is checked while the learner takes the one from the side.

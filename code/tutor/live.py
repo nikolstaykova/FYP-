@@ -14,6 +14,7 @@ words as text, and the browser's own voices speak them.
 Cost: every Live turn reports its tokens (usageMetadata); `cost_usd()` prices them with PRICES, and the page stops
 the voice at CAP_USD (a lesson must stay under 4 euro, even an hour long).
 """
+import base64
 import datetime
 import json
 import os
@@ -638,3 +639,54 @@ def reply(lesson_id, history, text, name=None, level=None):
     pin, pout = gather_vlm.PRICES["claude-haiku-5-5"]
     return {"say": got.get("say") or out.strip()[:400], "tool": tool,
             "cost_usd": round((r.usage.input_tokens * pin + r.usage.output_tokens * pout) / 1e6, 6)}
+
+
+# ---- voice samples: the learner hears each voice before choosing it (30 Dec 2026)
+SAMPLES = pathlib.Path(__file__).resolve().parents[2] / "data" / "voice_samples"
+SAMPLE_LINE = "Hi! I'm Pip. I'll help you build it step by step."
+
+
+def voice_sample(voice):
+    """A short hello in one of Pip's voices, as 16-bit PCM at 24 kHz (what the app's player plays). Made once with
+    the same Gemini Live model Pip uses, then kept in data/voice_samples/ (free after the first time)."""
+    import asyncio
+    import re as _re
+    import websockets
+    voice = _re.sub(r"[^A-Za-z]", "", str(voice or ""))[:30] or "Achernar"
+    f = SAMPLES / f"{voice}.pcm"
+    if f.exists():
+        return f.read_bytes()
+    key = _gemini_key()
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not set (add it to .env)")
+    url = ("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService."
+           "BidiGenerateContent?key=" + key)
+    setup = {"setup": {"model": f"models/{MODEL}",
+                       "generationConfig": {"responseModalities": ["AUDIO"],
+                                            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+                       "systemInstruction": {"parts": [{"text": "You read the user's line aloud exactly as written, "
+                                                                "warmly and naturally, and say nothing else."}]}}}
+
+    async def go():
+        pcm = bytearray()
+        async with websockets.connect(url, max_size=None) as ws:
+            await ws.send(json.dumps(setup))
+            await asyncio.wait_for(ws.recv(), 15)  # setupComplete
+            await ws.send(json.dumps({"clientContent": {"turns": [{"role": "user", "parts": [{"text": SAMPLE_LINE}]}],
+                                                        "turnComplete": True}}))
+            while True:
+                m = json.loads(await asyncio.wait_for(ws.recv(), 30))
+                sc = m.get("serverContent") or {}
+                for part in (sc.get("modelTurn") or {}).get("parts") or []:
+                    data = (part.get("inlineData") or {}).get("data")
+                    if data:
+                        pcm.extend(base64.b64decode(data))
+                if sc.get("turnComplete"):
+                    break
+        return bytes(pcm)
+
+    pcm = asyncio.run(go())
+    if len(pcm) > 4800:  # at least a tenth of a second
+        SAMPLES.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(pcm)
+    return pcm
