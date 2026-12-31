@@ -1623,8 +1623,26 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
           ),
         ],
       ]),
+      // Pip could not start or lost its connection: its message by the orb (its bar, which said it, is hidden here)
+      if (!pip.on && pip.lines.isNotEmpty && pip.lines.last.who == 'sys')
+        Positioned(
+          right: 16,
+          left: 70,
+          bottom: 112,
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 300),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(color: const Color(0xFFFFF1F0), borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFFC9C4))),
+              child: Text('${pip.lines.last.text}\nTap Pip to try again.',
+                  style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF9A1C12))),
+            ),
+          ),
+        )
       // the browser paused Pip's sound (no tap yet): say so by the orb (its bar, which said it, is hidden here)
-      if (pip.on && pip.soundBlocked)
+      else if (pip.on && pip.soundBlocked)
         Positioned(
           right: 16,
           bottom: 112,
