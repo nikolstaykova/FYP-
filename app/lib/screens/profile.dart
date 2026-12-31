@@ -1,12 +1,14 @@
 // The learner's profile (30 Dec 2026): set up once when the app is first opened (name, level, Pip's voice, plan),
 // then seen and changed any time from Home's profile button: completed lessons, plan (up or down), voice, level.
 // Everything is kept on the phone (shared preferences, through Pip.saveMe) and used straight away.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../api.dart';
 import '../models.dart';
 import '../pip/audio.dart';
+import '../pip/sound_stub.dart' if (dart.library.js_interop) '../pip/sound_web.dart' as sound;
 import '../pip/pip.dart';
 import '../progress.dart';
 import '../theme.dart';
@@ -250,19 +252,66 @@ class VoicePicker extends StatefulWidget {
 
 class _VoicePickerState extends State<VoicePicker> {
   static final _player = PcmPlayer();
-  String? _loading;
+  String? _loading; // a sample on its way
+  String? _playing; // the sample playing now
+  int _run = 0; // the latest tap (an older sample's end must not clear a newer one)
 
-  Future<void> _play(String voice) async {
-    PcmPlayer.prime(); // in the tap: the browser lets the sound play
-    _player.flush();
-    setState(() => _loading = voice);
-    try {
-      _player.push(await Api.instance.voiceSample(voice));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    } finally {
-      if (mounted) setState(() => _loading = null);
+  /// Play a voice's hello. On the web: the page's <audio>, started right here in the tap (iPhones only let a tap
+  /// start sound, and it plays with the silent switch on). The installed app: Pip's player.
+  void _play(String voice) {
+    final run = ++_run;
+    if (_playing == voice) {  // a second tap stops it
+      sound.stopUrl();
+      _player.flush();
+      setState(() => _playing = null);
+      return;
     }
+    setState(() {
+      _loading = voice;
+      _playing = null;
+    });
+    if (kIsWeb) {
+      final url = Api.instance.url('/api/tutor/voice', {'voice': voice, 'format': 'wav'}).toString();
+      sound.playUrl(url, (e) {
+        if (!mounted || run != _run) return;
+        setState(() {
+          if (e == 'playing') {
+            _loading = null;
+            _playing = voice;
+          } else {
+            _loading = null;
+            _playing = null;
+          }
+        });
+        if (e == 'blocked' || e == 'error') {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(e == 'blocked' ? 'Tap the play button again to hear it.' : "Couldn't play that voice.")));
+        }
+      });
+      return;
+    }
+    PcmPlayer.prime();
+    Api.instance.voiceSample(voice).then((pcm) {
+      if (!mounted || run != _run) return;
+      _player.flush();
+      _player.push(pcm);
+      setState(() {
+        _loading = null;
+        _playing = voice;
+      });
+      // 16-bit, 24 kHz: two bytes a sample
+      Future.delayed(Duration(milliseconds: pcm.length * 1000 ~/ 48000 + 300), () {
+        if (mounted && run == _run) setState(() => _playing = null);
+      });
+    }).catchError((Object e) {
+      if (mounted) setState(() => _loading = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    sound.stopUrl();
+    super.dispose();
   }
 
   @override
@@ -271,13 +320,14 @@ class _VoicePickerState extends State<VoicePicker> {
           _Choice(
             selected: widget.value == name,
             title: name,
-            subtitle: how,
+            subtitle: _playing == name ? 'Playing…' : how,
             onTap: () {
               widget.onPick(name);
               _play(name); // choosing a voice plays it too
             },
             onPlay: () => _play(name),
             playing: _loading == name,
+            sounding: _playing == name,
           ),
       ]);
 }
@@ -301,7 +351,7 @@ class PlanPicker extends StatelessWidget {
 
 class _Choice extends StatelessWidget {
   const _Choice({required this.selected, required this.title, required this.subtitle, required this.onTap, this.badge,
-      this.onPlay, this.playing = false});
+      this.onPlay, this.playing = false, this.sounding = false});
 
   final bool selected;
   final String title;
@@ -309,7 +359,8 @@ class _Choice extends StatelessWidget {
   final String? badge;
   final VoidCallback onTap;
   final VoidCallback? onPlay; // a voice: hear it
-  final bool playing;
+  final bool playing; // its sample is loading
+  final bool sounding; // its sample is playing now
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -344,11 +395,13 @@ class _Choice extends StatelessWidget {
               ),
               if (onPlay != null)
                 IconButton(
-                  tooltip: 'Hear $title',
+                  tooltip: sounding ? 'Stop' : 'Hear $title',
                   onPressed: onPlay,
                   icon: playing
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Pq.blue))
-                      : const Icon(Icons.play_circle_fill_rounded, color: Pq.blue, size: 30),
+                      : sounding
+                          ? const _Bars()
+                          : const Icon(Icons.play_circle_fill_rounded, color: Pq.blue, size: 30),
                 ),
               Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined, color: selected ? Pq.blue : const Color(0xFFC7C7CC)),
             ]),
@@ -557,6 +610,28 @@ class _Section extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(children: children),
           ),
+        ]),
+      );
+}
+
+/// Three bars rising and falling: a voice sample is playing (tap to stop).
+class _Bars extends StatelessWidget {
+  const _Bars();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 30,
+        height: 30,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+          for (var i = 0; i < 3; i++)
+            Container(
+              width: 5,
+              height: 22,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(color: Pq.blue, borderRadius: BorderRadius.circular(3)),
+            )
+                .animate(onPlay: (a) => a.repeat(reverse: true), delay: (i * 140).ms)
+                .scaleY(begin: 0.3, end: 1, duration: 380.ms, curve: Curves.easeInOut),
         ]),
       );
 }

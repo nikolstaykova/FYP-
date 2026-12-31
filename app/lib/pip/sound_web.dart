@@ -23,3 +23,25 @@ bool soundBlocked() {
     return false;
   }
 }
+
+@JS('pipPlayUrl')
+external JSFunction? get _playUrl;
+
+@JS('pipStopUrl')
+external JSFunction? get _stopUrl;
+
+/// Play a sound file (a voice sample) in the page's <audio>: call it inside the tap. [report] gets 'playing',
+/// 'ended', 'error' or 'blocked'.
+void playUrl(String url, void Function(String) report) {
+  try {
+    _playUrl?.callAsFunction(null, url.toJS, ((JSString e) => report(e.toDart)).toJS);
+  } catch (_) {
+    report('error');
+  }
+}
+
+void stopUrl() {
+  try {
+    _stopUrl?.callAsFunction();
+  } catch (_) {}
+}

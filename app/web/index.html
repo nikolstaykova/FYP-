@@ -87,6 +87,21 @@
       window.addEventListener('focus', wake);
     })();
   </script>
+  <script>
+    // Voice samples (choosing Pip's voice): a plain <audio> element, started inside the tap. An iPhone lets a tap
+    // start it, and it plays with the silent switch on (Pip's live voice uses Web Audio, which those rules differ for).
+    window.pipPlayUrl = function (url, report) {
+      var a = window.__pipSample || (window.__pipSample = new Audio());
+      a.pause();
+      a.onplaying = function () { report && report('playing'); };
+      a.onended = function () { report && report('ended'); };
+      a.onerror = function () { report && report('error'); };
+      a.src = url;
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { report && report('blocked'); });
+    };
+    window.pipStopUrl = function () { if (window.__pipSample) window.__pipSample.pause(); };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

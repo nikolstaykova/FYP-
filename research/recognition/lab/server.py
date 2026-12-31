@@ -404,7 +404,13 @@ class Handler(BaseHTTPRequestHandler):
             from tutor import live
             q = parse_qs(u.query)
             try:
-                return self.send(200, live.voice_sample((q.get('voice') or ['Achernar'])[0]), 'application/octet-stream')
+                pcm = live.voice_sample((q.get('voice') or ['Achernar'])[0])
+                if (q.get('format') or [''])[0] == 'wav':  # a plain sound file for the page's <audio> (iPhones)
+                    import struct
+                    wav = (b'RIFF' + struct.pack('<I', 36 + len(pcm)) + b'WAVEfmt ' +
+                           struct.pack('<IHHIIHH', 16, 1, 1, 24000, 48000, 2, 16) + b'data' + struct.pack('<I', len(pcm)) + pcm)
+                    return self.send(200, wav, 'audio/wav')
+                return self.send(200, pcm, 'application/octet-stream')
             except Exception as e:
                 return self.send(502, {'error': f'{e}'})
         if u.path == '/api/models':
