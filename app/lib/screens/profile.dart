@@ -17,6 +17,16 @@ import 'home.dart';
 const levels = [('beginner', 'Beginner', 'New to this'), ('some', 'Some experience', 'Built a few things'),
   ('advanced', 'Advanced', 'Just check my work')];
 
+/// How Pip talks (the server's tutor/live.py PERSONALITIES); 'own' is the learner's own words.
+const personalities = [
+  ('teacher', 'Teacher', 'Explains simply and steadily, one thing at a time'),
+  ('brother', 'Big brother', 'Jokes, teases you a little, laughs with you, still helps properly'),
+  ('friend', 'Kind friend', 'Warm and encouraging, cheers you on'),
+  ('own', 'Your own', 'Describe how Pip should be'),
+];
+
+String personalityName(String p) => personalities.where((x) => x.$1 == p).firstOrNull?.$2 ?? 'Teacher';
+
 /// The plans: which model checks each build step (MODEL_API_RESEARCH.md "Plans"). No payment yet: a switch.
 const plans = [
   ('base', 'Base', 'Gemini checks your steps', 'Accurate and quick. About 8 seconds a check.'),
@@ -40,6 +50,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String _level = Pip.level.isEmpty ? 'beginner' : Pip.level;
   String _voice = Pip.voice.isEmpty ? Pip.voices.first.$1 : Pip.voice;
   String _plan = Pip.plan.isEmpty ? 'base' : Pip.plan;
+  String _persona = Pip.personality;
+  String _personaText = Pip.personalityText;
   int _page = 0;
 
   @override
@@ -53,6 +65,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     Pip.level = _level;
     Pip.voice = _voice;
     Pip.plan = _plan;
+    Pip.personality = _persona == 'own' && _personaText.isEmpty ? 'teacher' : _persona;
+    Pip.personalityText = _personaText;
     Pip.profileDone = true;
     await Pip.saveMe();
     if (!mounted) return;
@@ -82,6 +96,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       ),
       _Ask(title: 'How much have you built before?', child: LevelPicker(value: _level, onPick: (v) => setState(() => _level = v))),
       _Ask(title: 'Pick my voice', child: VoicePicker(value: _voice, onPick: (v) => setState(() => _voice = v))),
+      _Ask(
+          title: 'How should I be?',
+          child: PersonalityPicker(
+              value: _persona,
+              text: _personaText,
+              onPick: (id, text) => setState(() {
+                    _persona = id;
+                    _personaText = text;
+                  }))),
       _Ask(title: 'Choose your plan', child: PlanPicker(value: _plan, onPick: (v) => setState(() => _plan = v))),
     ];
     final last = _page == pages.length - 1;
@@ -162,6 +185,55 @@ class LevelPicker extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
         for (final (id, name, how) in levels)
           _Choice(selected: value == id, title: name, subtitle: how, onTap: () => onPick(id)),
+      ]);
+}
+
+/// How Pip talks: three kinds, or the learner's own description.
+class PersonalityPicker extends StatefulWidget {
+  const PersonalityPicker({super.key, required this.value, required this.text, required this.onPick});
+
+  final String value;
+  final String text;
+  final void Function(String id, String text) onPick;
+
+  @override
+  State<PersonalityPicker> createState() => _PersonalityPickerState();
+}
+
+class _PersonalityPickerState extends State<PersonalityPicker> {
+  late final _own = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (id, name, how) in personalities)
+          _Choice(selected: widget.value == id, title: name, subtitle: how, onTap: () => widget.onPick(id, _own.text.trim())),
+        if (widget.value == 'own')
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextField(
+              controller: _own,
+              maxLines: 3,
+              maxLength: 400,
+              autofocus: widget.text.isEmpty,
+              decoration: InputDecoration(
+                hintText: 'e.g. "Like a cool coach: short, upbeat, a pun now and then"',
+                filled: true,
+                fillColor: Pq.card,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+              onChanged: (v) => widget.onPick('own', v.trim()),
+            ),
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Pip always stays accurate, kind and right for any age.', style: TextStyle(color: Pq.muted, fontSize: 13)),
+        ),
       ]);
 }
 
@@ -410,6 +482,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       value: Pip.voice.isEmpty ? Pip.voices.first.$1 : Pip.voice,
                       onPick: (v) {
                         Pip.voice = v;
+                        _save();
+                        set(() {});
+                      },
+                    )),
+              ),
+              const Divider(height: 1, indent: 16),
+              ListTile(
+                title: const Text("Pip's personality"),
+                trailing: Text(personalityName(Pip.personality), style: const TextStyle(color: Pq.muted, fontSize: 16)),
+                onTap: () => _sheet("Pip's personality", (set) => PersonalityPicker(
+                      value: Pip.personality,
+                      text: Pip.personalityText,
+                      onPick: (id, text) {
+                        Pip.personality = id;
+                        Pip.personalityText = text;
                         _save();
                         set(() {});
                       },

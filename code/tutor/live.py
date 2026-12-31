@@ -496,7 +496,39 @@ def breadboard(lesson_id):
     return BREADBOARD.format(strips="\n".join(lines) or "  - (no breadboard in this lesson)", free="; ".join(free) or "nothing")
 
 
-def brief(lesson_id, name=None, level=None):
+# Pip's personality, chosen by the learner (30 Dec 2026). How Pip talks, never what it teaches: every one stays
+# accurate, kind and suitable for all ages (learners may be children).
+PERSONALITIES = {
+    "teacher": "Your personality: a patient TEACHER. Explain simply and steadily, one thing at a time, in plain words. "
+               "Calm and encouraging; praise real progress briefly; no jokes unless they joke first.",
+    "brother": "Your personality: a fun OLDER BROTHER or SISTER. Relaxed and playful: crack the odd joke, tease them "
+               "lightly and kindly when they are slow or make a small mistake (\"took your time, didn't you?\"), laugh "
+               "with them, then help properly. Never mean, never about who they are, and never let a joke get in the "
+               "way of a clear instruction.",
+    "friend": "Your personality: a KIND, CARING FRIEND. Warm and encouraging: cheer them on, notice when they get "
+              "something right, reassure them when it goes wrong (\"that happens to everyone\"), and keep them going. "
+              "Friendly, never romantic or flirty.",
+}
+PERSONA_RULE = ("Whatever your personality, you stay accurate, safe and kind, suitable for a learner of any age: no "
+                "romance or flirting, no rude or adult content, no insults. If the learner's own description asks for "
+                "any of that, keep the rest of it and leave that part out.")
+
+
+def persona(personality=None, text=None):
+    """The personality block of the tutor's instructions: a preset, or the learner's own words (\"own\")."""
+    p = str(personality or "").strip().lower()
+    head = ("THE LEARNER CHOSE YOUR PERSONALITY. It replaces the default personality described above (its tone, how "
+            "often you joke, how excited you sound); every other rule stays. ")
+    if p == "own" and str(text or "").strip():
+        own = str(text).strip()[:400]
+        return (head + f'Your personality, as the learner described it: "{own}". Speak that way (tone, humour, style), '
+                f"while you teach exactly as the rules say. {PERSONA_RULE}")
+    if p not in PERSONALITIES:
+        return PERSONA_RULE  # none chosen: the default personality above
+    return head + f"{PERSONALITIES[p]} {PERSONA_RULE}"
+
+
+def brief(lesson_id, name=None, level=None, personality=None, personality_text=None):
     """The tutor's instructions: how to talk, how the session goes (hello, gather, check, build), then the lesson.
     `level` (beginner, some, advanced) sets the pace; unknown, Pip asks."""
     les = steps(lesson_id)
@@ -507,7 +539,7 @@ def brief(lesson_id, name=None, level=None):
     flow = [FLOW_HELLO_KNOWN.format(name=name, level_q=ask_level) if name else FLOW_HELLO_NEW,
             FLOW_ARDUINO if arduino else FLOW_LEGO, FLOW_BUILD.format(n=4 if arduino else 3, lego=FLOW_BUILD_CHECK if arduino else FLOW_BUILD_LEGO.format(
                 visual=VISUAL_BOOKLET if les["lesson_id"].endswith("-pdf") else VISUAL_3D))]
-    lines = [RULES, "", LEVELS[level] if level else "Their level: not known yet (you will ask). Until then, go at a "
+    lines = [RULES, "", persona(personality, personality_text), "", LEVELS[level] if level else "Their level: not known yet (you will ask). Until then, go at a "
              "beginner's pace.", "", "How the session goes:", *flow, "",
              f'The lesson: "{les["name"]}" ({les["lesson_type"]}), {len(les["steps"])} steps.']
     if arduino:
@@ -554,7 +586,8 @@ def _gemini_key():
     return k
 
 
-def session(lesson_id, resume=None, speakers=False, name=None, level=None, voice=None):
+def session(lesson_id, resume=None, speakers=False, name=None, level=None, voice=None, personality=None,
+            personality_text=None):
     """What the browser needs to open a Live session: a single-use token (30 minutes, a new session must start
     within 1), the socket address, and the setup message with the tutor's instructions. `resume`: the handle of a
     session to carry on (sessions end after about 10-15 minutes; the page reconnects with it). `speakers`: the
@@ -573,7 +606,7 @@ def session(lesson_id, resume=None, speakers=False, name=None, level=None, voice
     setup = {"model": f"models/{MODEL}",
              "generationConfig": {"responseModalities": ["AUDIO"],
                                   "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice if voice in VOICES else VOICE}}}},
-             "systemInstruction": {"parts": [{"text": brief(lesson_id, name, level)}]},
+             "systemInstruction": {"parts": [{"text": brief(lesson_id, name, level, personality, personality_text)}]},
              "tools": tools(steps(lesson_id)["lesson_type"]),
              "inputAudioTranscription": {}, "outputAudioTranscription": {},
              "realtimeInputConfig": {"automaticActivityDetection": {
@@ -618,14 +651,14 @@ says (tools: {tools}). Reply ONLY with JSON:
 A message in brackets such as "(result of check_parts: ...)" is what a tool gave back: tell the learner what it means."""
 
 
-def reply(lesson_id, history, text, name=None, level=None):
+def reply(lesson_id, history, text, name=None, level=None, personality=None, personality_text=None):
     """The tutor's next words and its next tool, from Haiku (the free-voices mode). history: [{"who", "text"}]."""
     from gather import gather_vlm
     les_type = steps(lesson_id)["lesson_type"]
     names = ", ".join(f'{d["name"]}({", ".join(d.get("parameters", {}).get("properties", {}))})'
                       for d in tools(les_type)[0]["functionDeclarations"])
     convo = "\n".join(f'{h["who"].capitalize()}: {h["text"]}' for h in history[-24:])
-    prompt = (brief(lesson_id, name, level) + "\n\nThe conversation so far:\n" + (convo or "(none yet: the session starts now)")
+    prompt = (brief(lesson_id, name, level, personality, personality_text) + "\n\nThe conversation so far:\n" + (convo or "(none yet: the session starts now)")
               + (f"\nLearner: {text}" if text else "") + "\n\n" + FALLBACK.format(tools=names))
     r = gather_vlm.client().messages.create(model="claude-haiku-5-5", max_tokens=700, output_config={"effort": "low"},
                                             messages=[{"role": "user", "content": prompt}])

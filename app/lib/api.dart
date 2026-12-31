@@ -127,6 +127,8 @@ class Api {
         'name': name,
         'level': level,
         'voice': ?voice,
+        'personality': Pip.personality, // how Pip talks (teacher, brother, friend, or their own words)
+        'personality_text': Pip.personalityText,
       })) as Map<String, dynamic>;
 
   /// The free voice: Haiku writes Pip's next words (and one tool), the phone speaks them.
@@ -138,6 +140,8 @@ class Api {
         'text': text,
         'name': name,
         'level': level,
+        'personality': Pip.personality,
+        'personality_text': Pip.personalityText,
       })) as Map<String, dynamic>;
 
   /// Pip's look tool: one photo, one question, answered by Haiku on the server.

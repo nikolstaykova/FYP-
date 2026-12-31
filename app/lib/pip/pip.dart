@@ -85,21 +85,17 @@ class Pip extends ChangeNotifier {
   static String level = ''; // beginner, some, advanced
   static String voice = ''; // Gemini Live voice the learner picked ('' = the server's default)
   static String plan = ''; // the learner's plan: 'base' (Gemini 4 Argon checks) or 'max' (GPT-6.3 Astra); sent with checks
+  static String personality = 'teacher'; // how Pip talks: teacher, brother, friend, or 'own' (personalityText)
+  static String personalityText = ''; // the learner's own description, when personality is 'own'
   static bool profileDone = false; // the profile was set up once (name, level, voice, plan); changed later in Profile
 
   /// The voices to pick from: (name, how it sounds). Google's own words for them, shortened.
   static const voices = [
+    // a few that sound clearly different (30 Dec): soft, warm, upbeat, calm
     ('Achernar', 'Soft (default)'),
-    ('Schedar', 'Even'),
-    ('Iapetus', 'Clear'),
     ('Sulafat', 'Warm'),
-    ('Achird', 'Friendly'),
-    ('Vindemiatrix', 'Gentle'),
-    ('Umbriel', 'Easy-going'),
-    ('Despina', 'Smooth'),
-    ('Charon', 'Calm, clear'),
     ('Puck', 'Upbeat'),
-    ('Aoede', 'Breezy (the old one)'),
+    ('Charon', 'Calm, clear'),
   ];
   String? _afterSetup; // said to the new session once it is ready (a new voice says hello)
 
@@ -118,6 +114,8 @@ class Pip extends ChangeNotifier {
     voice = p.getString('quest.voice') ?? '';
     plan = p.getString('quest.plan') ?? '';
     profileDone = p.getBool('quest.profile') ?? false;
+    personality = p.getString('quest.personality') ?? 'teacher';
+    personalityText = p.getString('quest.personality_text') ?? '';
   }
 
   static Future<void> saveMe() async {
@@ -127,6 +125,8 @@ class Pip extends ChangeNotifier {
     await p.setString('quest.voice', voice);
     await p.setString('quest.plan', plan);
     await p.setBool('quest.profile', profileDone);
+    await p.setString('quest.personality', personality);
+    await p.setString('quest.personality_text', personalityText);
   }
 
   // ---- shared

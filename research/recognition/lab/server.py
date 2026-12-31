@@ -462,7 +462,8 @@ class Handler(BaseHTTPRequestHandler):
                 from tutor import live
                 return self.send(200, live.session(body['lesson'], body.get('resume'), bool(body.get('speakers')),
                                                    body.get('name') or None, body.get('level') or None,
-                                                   body.get('voice') or None))
+                                                   body.get('voice') or None, body.get('personality') or None,
+                                                   body.get('personality_text') or None))
             if u.path == '/api/validate/told':  # the legs a photo could not show: what the learner says about them
                 from validator import arduino as step_check
                 return self.send(200, step_check.told(body['lesson'], body['step'], body.get('state') or {},
@@ -555,7 +556,7 @@ class Handler(BaseHTTPRequestHandler):
                 from tutor import live
                 return self.send(200, live.reply(body['lesson'], body.get('history') or [], body.get('text') or '',
                                                  body.get('name') or None, body.get('level') or None,
-                                                   body.get('voice') or None))
+                                                 body.get('personality') or None, body.get('personality_text') or None))
             if u.path.startswith('/api/flow/'):
                 action = u.path.rsplit('/', 1)[1]
                 if action not in ('first', 'closeup', 'closeup_all', 'dismiss', 'state') or \
