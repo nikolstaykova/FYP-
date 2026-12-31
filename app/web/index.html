@@ -107,17 +107,31 @@
       try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return 'unknown'; }
     };
     window.pipAskMic = async function () {
-      try {
+      async function ask() {
         var s = await navigator.mediaDevices.getUserMedia({ audio: true });
         s.getTracks().forEach(function (t) { t.stop(); });
         return 'granted';
+      }
+      try {
+        window.pipAudioSession();
+        return await ask();
       } catch (e) {
+        if (e && e.name === 'InvalidStateError') {  // the audio session did not allow recording: allow it, once more
+          try {
+            if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+            return await ask();
+          } catch (e2) { e = e2; }
+        }
         return e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error';
       }
     };
-    // Pip's live voice uses Web Audio, which an iPhone mutes with the silent switch on; play it like a media app
-    // instead (Safari 17 and later; other browsers ignore it)
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    // Pip talks AND listens: 'play-and-record' (Safari 17+; others ignore it) plays Pip's voice with the iPhone's
+    // silent switch on and still allows the microphone ('playback' alone made getUserMedia fail: "audio session
+    // category is not compatible", InvalidStateError, 31 Dec)
+    window.pipAudioSession = function () {
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'play-and-record') navigator.audioSession.type = 'play-and-record'; } catch (e) {}
+    };
+    window.pipAudioSession();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
