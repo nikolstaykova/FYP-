@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../models.dart';
 import '../pip/pip.dart';
+import '../pip/sound_stub.dart' if (dart.library.js_interop) '../pip/sound_web.dart' as sound;
 import '../pip/pip_bar.dart';
 import '../pip/summary.dart';
 import '../screens/capture.dart';
@@ -221,7 +222,89 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     }
   }
 
-  void _startPip() => pip.start();
+  /// Start Pip, once the microphone is allowed: on the web the browser only shows its Allow prompt when the page
+  /// asks inside a tap, and Pip starts a moment after the lesson opens; so ask first, from a sheet's button
+  /// (31 Dec: "Pip could not start", the phone never asked).
+  void _startPip() => _startPipChecked();
+
+  Future<void> _startPipChecked() async {
+    if (kIsWeb) {
+      final st = await sound.micState();
+      if (st != 'granted') {
+        if (mounted) _micSheet(denied: st == 'denied');
+        return;
+      }
+    }
+    await pip.start();
+    if (!pip.on && pip.lines.isNotEmpty && pip.lines.last.text.contains('microphone') && mounted) _micSheet();
+  }
+
+  void _micSheet({bool denied = false}) {
+    var blocked = denied;
+    var asking = false;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Orb(state: PipState.listening, size: 72),
+              const SizedBox(height: 18),
+              const Text('Pip needs your microphone', textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(
+                blocked
+                    ? 'The microphone is turned off for this page. On an iPhone: tap aA in the address bar, then '
+                        'Website Settings, then Microphone: Allow. On Android: tap the lock by the address, then '
+                        'Permissions, then Microphone: Allow. Then tap Try again.'
+                    : 'So Pip can hear you and talk you through the lesson. Your voice only goes to Pip while a lesson is open.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, height: 1.4, color: Pq.muted),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                child: Bouncy(
+                  onTap: asking
+                      ? null
+                      : () async {
+                          Pip.primeSound(); // in the tap: the sound may start too
+                          set(() => asking = true);
+                          final r = await sound.askMic(); // the browser's own Allow prompt
+                          if (r == 'granted') {
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await pip.start();
+                            return;
+                          }
+                          set(() {
+                            asking = false;
+                            blocked = true;
+                          });
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Pq.blue, borderRadius: BorderRadius.circular(16)),
+                    child: asking
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                        : Text(blocked ? 'Try again' : 'Allow microphone',
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Not now', style: TextStyle(fontSize: 16, color: Pq.muted)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   // ---------------------------------------------------------------- what Pip is told
   @override

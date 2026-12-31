@@ -7,3 +7,8 @@ bool soundBlocked() => false;
 void playUrl(String url, void Function(String) report) => report('error');
 
 void stopUrl() {}
+
+/// The installed app asks for the microphone itself (the record plugin shows the phone's prompt).
+Future<String> micState() async => 'granted';
+
+Future<String> askMic() async => 'granted';

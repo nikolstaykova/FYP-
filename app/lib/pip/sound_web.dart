@@ -45,3 +45,29 @@ void stopUrl() {
     _stopUrl?.callAsFunction();
   } catch (_) {}
 }
+
+@JS('pipMicState')
+external JSFunction? get _micState;
+
+@JS('pipAskMic')
+external JSFunction? get _askMic;
+
+/// Is the microphone allowed: 'granted', 'denied', 'prompt' or 'unknown'.
+Future<String> micState() async {
+  try {
+    final p = _micState?.callAsFunction() as JSPromise<JSString>?;
+    return p == null ? 'unknown' : (await p.toDart).toDart;
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
+/// Ask for the microphone (call inside a tap: the browser shows its Allow prompt). 'granted', 'denied' or 'error'.
+Future<String> askMic() async {
+  try {
+    final p = _askMic?.callAsFunction() as JSPromise<JSString>?;
+    return p == null ? 'error' : (await p.toDart).toDart;
+  } catch (_) {
+    return 'error';
+  }
+}

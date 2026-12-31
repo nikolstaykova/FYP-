@@ -101,6 +101,20 @@
       if (p && p.catch) p.catch(function () { report && report('blocked'); });
     };
     window.pipStopUrl = function () { if (window.__pipSample) window.__pipSample.pause(); };
+    // The microphone: is it allowed ('granted', 'denied', 'prompt', or 'unknown' where the browser won't say), and
+    // ask for it (call inside a tap: only then does the browser show its Allow prompt)
+    window.pipMicState = async function () {
+      try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { return 'unknown'; }
+    };
+    window.pipAskMic = async function () {
+      try {
+        var s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach(function (t) { t.stop(); });
+        return 'granted';
+      } catch (e) {
+        return e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error';
+      }
+    };
     // Pip's live voice uses Web Audio, which an iPhone mutes with the silent switch on; play it like a media app
     // instead (Safari 17 and later; other browsers ignore it)
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
