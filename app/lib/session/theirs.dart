@@ -64,9 +64,32 @@ List<Edit> theirEdits(String text, Map<String, String> cols, Map<String, String>
       final stop = rest.indexOf(RegExp(r'[.;]|\bcolumns?\b|\bthen\b', caseSensitive: false));
       final near = (stop < 0 ? rest : rest.substring(0, stop)).toLowerCase();
       final half = near.contains('top') ? 't' : near.contains('bottom') ? 'b' : '';
-      for (final d in RegExp(r'\d+').allMatches(m[3]!)) {
-        final mine = (half.isEmpty ? null : cols['${d[0]}$half']) ?? cols[d[0]];
-        if (mine != null) edits.add(Edit(from + d.start, from + d.end, mine.replaceAll(RegExp(r'[tb]$'), '')));
+      // the columns named together ("columns 15 and 16": one part's legs) move together: the same shift for all, so
+      // the legs stay as far apart as in the lesson (31 Dec: one leg was mapped and the other not, "26 and 15")
+      final ds = RegExp(r'\d+').allMatches(m[3]!).toList();
+      int? mineOf(String n) {
+        final v = (half.isEmpty ? null : cols['$n$half']) ?? cols[n];
+        return v == null ? null : int.tryParse(v.replaceAll(RegExp(r'[tb]$'), ''));
+      }
+      final mapped = [for (final d in ds) mineOf(d[0]!)];
+      final anchor = mapped.indexWhere((v) => v != null);
+      if (anchor < 0) continue;
+      final a0 = int.parse(ds[anchor][0]!), m0 = mapped[anchor]!;
+      // which way their numbers run against the lesson's: from two mapped columns of this group if it has them,
+      // else from the map as a whole (a board turned round counts the other way), else the same way
+      var sign = 1;
+      final other = [for (var i = 0; i < ds.length; i++) if (i != anchor && mapped[i] != null) i].firstOrNull;
+      if (other != null && int.parse(ds[other][0]!) != a0) {
+        sign = ((mapped[other]! - m0) * (int.parse(ds[other][0]!) - a0)) >= 0 ? 1 : -1;
+      } else {
+        final probe = cols['${a0 + 1}$half'] ?? cols['${a0 + 1}'];
+        if (probe != null && int.tryParse(probe.replaceAll(RegExp(r'[tb]$'), '')) == m0 - 1) sign = -1;
+      }
+      for (var i = 0; i < ds.length; i++) {
+        final n = int.parse(ds[i][0]!);
+        final want = m0 + sign * (n - a0); // as far from the anchor as in the lesson
+        if (want < 0 || want > 63) continue;
+        edits.add(Edit(from + ds[i].start, from + ds[i].end, '$want'));
       }
     }
   }

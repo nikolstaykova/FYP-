@@ -75,4 +75,17 @@ void main() {
     const step6 = 'Put a jumper wire in column 13 on the top half and the other end in Arduino pin 8.';
     expect(applyEdits(step6, theirEdits(step6, c, {})), 'Put a jumper wire in column 34 on the top half and the other end in Arduino pin 8.');
   });
+
+  test("a part's columns move together: one leg known, the other keeps the lesson's spacing", () {
+    // the LED's first leg was checked at 26 (the lesson's 15); its other leg (the lesson's 16) follows: 27, not 16
+    final t = applyEdits('Put the LED in columns 15 and 16 on the top half.',
+        theirEdits('Put the LED in columns 15 and 16 on the top half.', {'15t': '26t'}, {}));
+    expect(t, 'Put the LED in columns 26 and 27 on the top half.');
+  });
+
+  test('a board turned round: the other leg follows the other way', () {
+    final cols = {'15t': '26t', '16t': '25t'};
+    final t = applyEdits('LED in columns 15 and 17 on the top half', theirEdits('LED in columns 15 and 17 on the top half', cols, {}));
+    expect(t, 'LED in columns 26 and 24 on the top half');
+  });
 }

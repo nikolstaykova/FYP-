@@ -162,7 +162,9 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     super.initState();
     // quiet until the step's check has come back; the first two checks of a lesson let Pip say how to take the photo
     // while the camera is open (the learner: once or twice, not every time)
-    pip.holdWhile = () => _checkingStep || (_stepPending && _checksOpened > 2);
+    // 31 Dec: no longer quiet while a check runs (Pip makes small talk, told not to judge); quiet while the camera
+    // is open after the first two checks
+    pip.holdWhile = () => _stepPending && _checksOpened > 2;
     _life; // wake Pip when the page or app comes back to the front
     pip.addListener(_onPip);
     _load();
@@ -198,6 +200,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   @override
   void dispose() {
     _frameTimer?.cancel();
+    _advance?.cancel();
     _life.dispose();
     pip.removeListener(_onPip);
     pip.dispose();
@@ -602,6 +605,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       _working = _lego ? 'Looking at your pieces…' : 'Looking at your parts…';
       _last = null;
     });
+    _smallTalk(_lego ? 'The photo of their pieces' : 'The photo of their parts');
     _go(Stage.result);
     final early = await _earlyResult();
     _early = null;
@@ -910,9 +914,18 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     return _runStepCheck(() => _api.validateTold(s.id, _i + 1, before, readings, places));
   }
 
+  /// While a check runs (several seconds): light small talk, never a verdict before the result.
+  void _smallTalk(String what) => _tell('($what is being checked now; it takes several seconds. Meanwhile make light '
+      'small talk in one or two short sentences: ask how their day is going, or share a quick fun fact about one of the '
+      'parts. Do NOT say whether anything is right or wrong, and do not guess: the result comes to you.)');
+
+  int? _announced; // the step Pip was already given with a passed check's result (so Next does not give it again)
+  Timer? _advance; // moving on by itself after a passed check
+
   Future<Map<String, dynamic>> _runStepCheck(Future<Map<String, dynamic>> Function() call) async {
     final n = _i + 1;
     if (_checkingStep) return {'status': 'already checking this step'};
+    _smallTalk('The photo of step $n');
     final before = {'where': Map<String, dynamic>.of(_where)}; // the places before this step (for a told answer)
     setState(() {
       _stepPending = false;
@@ -926,6 +939,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       final where = ((r['state'] as Map?)?['where'] as Map?)?.cast<String, dynamic>() ?? {};
       final cols = (r['columns'] as Map?)?.cast<String, dynamic>() ?? {};
       final ok = const ['pass', 'harmless', 'moved'].contains(r['verdict']);
+      if (ok && (_b?.steps.length ?? 0) > n) r['the_app_moves_on_to'] = n + 1; // the card says it is moving on
       final orient = (r['state'] as Map?)?['orient'];
       if (orient is Map) _orient = orient.cast<String, dynamic>();
       setState(() {
@@ -951,6 +965,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
               if ('${l['words']}'.isNotEmpty) 'note': l['words']}
         ],
         if (cols.isNotEmpty && ok) 'their_columns': cols,
+        ...?_moveOn(ok, n),
         if ((r['asks'] as List? ?? const []).isNotEmpty) 'tell_them': [for (final a in (r['asks'] as List).cast<Map>()) a['message']],
         if (r['verdict'] == 'unsure') 'next': 'ask them where those legs are, then call tell_places with the keys',
       };
@@ -960,6 +975,28 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
     } finally {
       if (mounted) setState(() => _checkingStep = false);
     }
+  }
+
+  /// After a passed check: the app moves to the next step by itself in a moment, and Pip gets that step with the
+  /// result, once (31 Dec: it did not move on, and moving by hand made Pip give the step twice).
+  Map<String, dynamic>? _moveOn(bool ok, int n) {
+    final b = _b;
+    if (!ok || b == null) return null;
+    if (n >= b.steps.length) {
+      return {'now': 'That was the last step and it is right: congratulate them warmly; they can tap Finish.'};
+    }
+    final next = b.steps[n];
+    _announced = n + 1;
+    _advance?.cancel();
+    _advance = Timer(const Duration(milliseconds: 2500), () {
+      if (mounted && _stage == Stage.build && _i == n - 1) _showStep(n + 1);
+    });
+    return {
+      'the_app_moves_on_to': n + 1,
+      'next_step_says': '${next.title}${next.text.isNotEmpty ? ': ${_theirWay(next.text)}' : ''}',
+      'now': 'Say well done in a few words, then give step ${n + 1} once (the screen shows it in a moment). Do not '
+          'repeat step $n.',
+    };
   }
 
   /// The first build step that must still be checked before going past it (null: none before `n`).
@@ -1802,8 +1839,10 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
                       _tell('(The learner tapped Finish: the lesson is complete.)');
                       return;
                     }
+                    _advance?.cancel();
                     _showStep(n + 1);
-                    _toldStep('The learner tapped Next: ${_lego ? 'card' : 'step'} $n is done', n + 1);
+                    if (_announced != n + 1) _toldStep('The learner tapped Next: ${_lego ? 'card' : 'step'} $n is done', n + 1);
+                    _announced = null;
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 16),
@@ -2195,7 +2234,7 @@ class _StepCheck extends StatelessWidget {
     if (r == null) return const SizedBox.shrink(); // the shutter in the bottom bar checks the step
     final v = '${r['verdict']}';
     final (tone, caption) = switch (v) {
-      'pass' => (Pq.blueDeep, 'Looks right'),
+      'pass' => (Pq.blueDeep, r['the_app_moves_on_to'] != null ? 'Looks right · moving on…' : 'Looks right'),
       'harmless' => (Pq.blueDeep, 'All good'),
       'moved' => (Pq.blueDeep, 'All connected, in your own columns'),
       'unsure' => (Pq.fixDeep, "I couldn't see everything"),
