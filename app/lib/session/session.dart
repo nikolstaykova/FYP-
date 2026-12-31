@@ -201,6 +201,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   void dispose() {
     _frameTimer?.cancel();
     _advance?.cancel();
+    _talkTimer?.cancel();
     _life.dispose();
     pip.removeListener(_onPip);
     pip.dispose();
@@ -605,7 +606,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
       _working = _lego ? 'Looking at your pieces…' : 'Looking at your parts…';
       _last = null;
     });
-    _smallTalk(_lego ? 'The photo of their pieces' : 'The photo of their parts');
+    _smallTalk(_lego ? 'The photo of their pieces' : 'The photo of their parts', () => _working != null);
     _go(Stage.result);
     final early = await _earlyResult();
     _early = null;
@@ -915,9 +916,17 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   }
 
   /// While a check runs (several seconds): light small talk, never a verdict before the result.
-  void _smallTalk(String what) => _tell('($what is being checked now; it takes several seconds. Meanwhile make light '
-      'small talk in one or two short sentences: ask how their day is going, or share a quick fun fact about one of the '
-      'parts. Do NOT say whether anything is right or wrong, and do not guess: the result comes to you.)');
+  /// Only when the wait is long: after 3 s still checking (31 Dec: small talk on a quick check was confusing).
+  Timer? _talkTimer;
+  void _smallTalk(String what, bool Function() stillChecking) {
+    _talkTimer?.cancel();
+    _talkTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted || !stillChecking()) return;
+      _tell('($what is still being checked; it takes a few more seconds. Meanwhile make light small talk in one or '
+          'two short sentences: ask how their day is going, or share a quick fun fact about one of the parts. Do NOT '
+          'say whether anything is right or wrong, and do not guess: the result comes to you.)');
+    });
+  }
 
   int? _announced; // the step Pip was already given with a passed check's result (so Next does not give it again)
   Timer? _advance; // moving on by itself after a passed check
@@ -925,7 +934,7 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
   Future<Map<String, dynamic>> _runStepCheck(Future<Map<String, dynamic>> Function() call) async {
     final n = _i + 1;
     if (_checkingStep) return {'status': 'already checking this step'};
-    _smallTalk('The photo of step $n');
+    _smallTalk('The photo of step $n', () => _checkingStep && _stepResultFor == n);
     final before = {'where': Map<String, dynamic>.of(_where)}; // the places before this step (for a told answer)
     setState(() {
       _stepPending = false;
