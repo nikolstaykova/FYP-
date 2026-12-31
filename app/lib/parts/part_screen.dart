@@ -223,7 +223,7 @@ class _PartScreenState extends State<PartScreen> with SingleTickerProviderStateM
                     ),
                     const SizedBox(width: 12),
                     GestureDetector(
-                      onTap: () => pip.state == PipState.speaking ? pip.hush() : null,
+                      onTap: () => pip.soundBlocked ? pip.wake() : pip.state == PipState.speaking ? pip.hush() : null,
                       child: Orb(state: pip.state, size: 52),
                     ),
                   ]);

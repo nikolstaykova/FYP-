@@ -365,6 +365,12 @@ class Pip extends ChangeNotifier {
   DateTime _openedAt = DateTime.now();
   DateTime _lastNote = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Call inside a tap (opening a lesson): the sound on before Pip starts, so the browser lets it play.
+  static void primeSound() {
+    PcmPlayer.prime();
+    sound.wakeSound();
+  }
+
   /// Back on the page (from the camera app, or the phone woke up): sound, mic and connection up again.
   Future<void> wake() async {
     if (!on) return;

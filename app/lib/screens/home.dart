@@ -34,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _open(LessonSummary l, {int step = 0}) async {
+    Pip.primeSound(); // in the tap: the browser lets Pip's voice play once the lesson opens
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(summary: l, resumeStep: step)));
     if (mounted) setState(() => _where = _Where.load()); // back home: where they are now
   }

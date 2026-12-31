@@ -1623,8 +1623,19 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
           ),
         ],
       ]),
+      // the browser paused Pip's sound (no tap yet): say so by the orb (its bar, which said it, is hidden here)
+      if (pip.on && pip.soundBlocked)
+        Positioned(
+          right: 16,
+          bottom: 112,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: Pq.ink, borderRadius: BorderRadius.circular(16)),
+            child: const Text('Tap me to hear Pip', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+          ).animate(onPlay: (a) => a.repeat(reverse: true)).fade(begin: 0.75, end: 1, duration: 800.ms),
+        )
       // Pip's words over the step while Pip speaks (its bar is hidden on a build step)
-      if (pip.state == PipState.speaking && _pipSaid() != null)
+      else if (pip.state == PipState.speaking && _pipSaid() != null)
         Positioned(
           right: 16,
           left: 70,
@@ -1706,7 +1717,11 @@ class _SessionScreenState extends State<SessionScreen> implements PipHost {
                   child: Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Bouncy(
-                      onTap: () => !pip.on ? _startPip() : pip.state == PipState.speaking ? pip.hush() : _pipControls(),
+                      onTap: () => !pip.on
+                          ? _startPip()
+                          : pip.soundBlocked
+                              ? pip.wake() // the browser paused the sound: this tap turns it back on
+                              : pip.state == PipState.speaking ? pip.hush() : _pipControls(),
                       child: Orb(state: pip.state, size: 52),
                     ),
                   ),
