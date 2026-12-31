@@ -295,6 +295,16 @@ def zoom(photo, what, edge=1600, colour=False, finder="claude-haiku-5-5"):
         return None, cost
     mx, my = 0.15 * (x1 - x0) + 0.02 * W, 0.15 * (y1 - y0) + 0.02 * H  # a margin: the box is only roughly right
     c = im.crop((int(max(0, x0 - mx)), int(max(0, y0 - my)), int(min(W, x1 + mx)), int(min(H, y1 + my))))
+    return enlarge(c, edge, colour), cost
+
+
+def enlarge(c, edge=1600, colour=False):
+    """A cut-out (PIL image, or a file path) enlarged to `edge` px, colours balanced if asked, sharpened: (jpeg bytes,
+    media type)."""
+    import io
+    from PIL import Image, ImageFilter, ImageOps
+    if not hasattr(c, "size"):
+        c = ImageOps.exif_transpose(Image.open(c)).convert("RGB")
     s = edge / max(c.size)
     if s > 1:
         c = c.resize((round(c.width * s), round(c.height * s)), Image.LANCZOS)
@@ -307,5 +317,5 @@ def zoom(photo, what, edge=1600, colour=False, finder="claude-haiku-5-5"):
     c = c.filter(ImageFilter.UnsharpMask(radius=2, percent=80, threshold=2))
     buf = io.BytesIO()
     c.save(buf, "JPEG", quality=92)
-    return (buf.getvalue(), "image/jpeg"), cost
+    return buf.getvalue(), "image/jpeg"
 

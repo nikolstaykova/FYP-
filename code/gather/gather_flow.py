@@ -219,15 +219,30 @@ def closeup_look(photo, question, rec, seen_item=None, model=FIRST, effort="low"
     what = (seen_item or {}).get("name") or ""
     small = "resistor" in f"{what} {question}".lower() or "band" in question.lower()
     paper = False
+    # the part cut out by code (closeup_crop: no model, no cost) when it is a small spot in the photo (31 Dec: held
+    # far back, the bands were a few pixels and read as 2.7k / 270 for a 220)
+    cropped = None
+    if small:
+        from gather import closeup_crop
+        cp = pathlib.Path(photo).with_name(pathlib.Path(photo).stem + "_crop.jpg")
+        try:
+            if cp.exists() or closeup_crop.crop(photo, cp):
+                cropped = str(cp)
+        except Exception:
+            cropped = None
     if small and model == FIRST:
         # the bands read by code + a model naming each numbered band's colour (gather/resistor.py: on the learner's
         # photos 5 of 7 right, none wrong, against 3 of 6 for a model reading the value): when it gives a sure value,
         # that is the answer
         from gather import resistor
-        try:
-            r = resistor.read(photo)
-        except Exception as e:
-            r = {"value": None, "why": str(e), "cost_usd": 0}
+        r = {"value": None, "why": "", "cost_usd": 0}
+        for src in [x for x in (cropped, photo) if x]:  # the crop first; the whole photo if it gives no sure value
+            try:
+                r = resistor.read(src)
+            except Exception as e:
+                r = {"value": None, "why": str(e), "cost_usd": 0}
+            if (r.get("value") or {}).get("sure"):
+                break
         v = r.get("value")
         if v and v.get("sure"):
             got = to_seen([{"name": "resistor", "lesson_part": (seen_item or {}).get("lesson_part") or "resistor",
@@ -243,7 +258,10 @@ def closeup_look(photo, question, rec, seen_item=None, model=FIRST, effort="low"
     else:
         zoom_cost_r = 0
     if small:  # tiny stripes: the resistor itself, cut out, enlarged and colour-balanced, first; the close-up after it
-        z, zoom_cost = vlm.zoom(photo, what or "the resistor", colour=True)
+        if cropped:
+            z, zoom_cost = vlm.enlarge(cropped, colour=True), 0
+        else:
+            z, zoom_cost = vlm.zoom(photo, what or "the resistor", colour=True)
         if z:
             images = [z] + images
             text = ("Photo 1 is the part enlarged from the close-up (colours balanced); Photo 2 is the whole close-up.\n"

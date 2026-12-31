@@ -29,7 +29,8 @@ void main() {
   test('the step text says their colour, and their columns', () {
     const t = 'Plug the orange jumper wire into column 14, then the black wire into column 15.';
     final e = theirEdits(t, {'14': '20'}, {'orange wire': 'blue wire', 'black wire': 'green wire'});
-    expect(applyEdits(t, e), 'Plug the blue jumper wire into column 20, then the green wire into column 15.');
+    // 15 follows its neighbour 14 (now 20): 21, not the lesson's 15 (31 Dec)
+    expect(applyEdits(t, e), 'Plug the blue jumper wire into column 20, then the green wire into column 21.');
   });
 
   test('a stand-in part by its words', () {
@@ -87,5 +88,12 @@ void main() {
     final cols = {'15t': '26t', '16t': '25t'};
     final t = applyEdits('LED in columns 15 and 17 on the top half', theirEdits('LED in columns 15 and 17 on the top half', cols, {}));
     expect(t, 'LED in columns 26 and 24 on the top half');
+  });
+
+  test("a leg named in its own sentence follows its partner's column (Blink step 3)", () {
+    const t = "Put the red LED's long leg in column 14 on the top half. Put its short leg in column 15.";
+    final cols = theirColumns({'10t': '21t', '14t': '26t'}); // their resistor spans 5 holes, the lesson's 4
+    expect(applyEdits(t, theirEdits(t, cols, {})),
+        "Put the red LED's long leg in column 26 on the top half. Put its short leg in column 27.");
   });
 }

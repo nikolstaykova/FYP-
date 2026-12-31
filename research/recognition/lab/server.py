@@ -236,8 +236,10 @@ def flow(action, upload, body):
             st['dismissed'].append(body['key'])
         elif action in ('closeup', 'closeup_all'):
             qs_ = list(open_qs.values()) if action == 'closeup_all' else [open_qs.get(body['key'])]
-            if not qs_ or qs_[0] is None:
-                raise ValueError('that question is no longer open')
+            qs_ = [q for q in qs_ if q]
+        if action in ('closeup', 'closeup_all') and not qs_:
+            pass  # already answered (a second photo for the same question, 31 Dec): the result as it is now
+        elif action in ('closeup', 'closeup_all'):
             n = len(st['closeups']) + 1
             f = d / f'closeup_{n}.jpg'
             save_photo(body['photo'], f, body.get('crop'))

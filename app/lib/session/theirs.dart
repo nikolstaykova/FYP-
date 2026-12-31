@@ -72,8 +72,28 @@ List<Edit> theirEdits(String text, Map<String, String> cols, Map<String, String>
         return v == null ? null : int.tryParse(v.replaceAll(RegExp(r'[tb]$'), ''));
       }
       final mapped = [for (final d in ds) mineOf(d[0]!)];
-      final anchor = mapped.indexWhere((v) => v != null);
-      if (anchor < 0) continue;
+      var anchor = mapped.indexWhere((v) => v != null);
+      if (anchor < 0) {
+        // none of these is mapped ("Put its short leg in column 15.", another sentence from its partner's 14): it
+        // follows the nearest mapped column, keeping the lesson's distance (31 Dec: "26 and 15", 14 was 26)
+        final n0 = int.parse(ds.first[0]!);
+        (int, int)? best;
+        for (final e in cols.entries) {
+          final kh = RegExp(r'[tb]$').firstMatch(e.key)?[0] ?? '';
+          if (half.isNotEmpty && kh.isNotEmpty && kh != half) continue;
+          final k = int.tryParse(e.key.replaceAll(RegExp(r'[tb]$'), ''));
+          final v = int.tryParse(e.value.replaceAll(RegExp(r'[tb]$'), ''));
+          if (k == null || v == null) continue;
+          if (best == null || (k - n0).abs() < (best.$1 - n0).abs()) best = (k, v);
+        }
+        if (best == null || (best.$1 - n0).abs() > 6) continue; // too far to tell
+        final (k, v) = best;
+        for (final d in ds) {
+          final want = v + (int.parse(d[0]!) - k);
+          if (want >= 0 && want <= 63) edits.add(Edit(from + d.start, from + d.end, '$want'));
+        }
+        continue;
+      }
       final a0 = int.parse(ds[anchor][0]!), m0 = mapped[anchor]!;
       // which way their numbers run against the lesson's: from two mapped columns of this group if it has them,
       // else from the map as a whole (a board turned round counts the other way), else the same way
